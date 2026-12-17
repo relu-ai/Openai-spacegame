@@ -1,16 +1,16 @@
-import {V,CONFIG,newWorld,start,step,objective,telemetry,clamp} from './sim.mjs';
-import {createEnvironment,createWorldVisuals} from './scene.mjs';
-import {MISSIONS,missionById} from './missions.mjs';
-import {XRControls} from './controls.mjs';
-import {headsetCommand,seatCalibration,navigationReadout} from './flight-deck.mjs';
-import {createModels} from './models.mjs';
-import {AudioSystem} from './audio.mjs';
+import {V,CONFIG,newWorld,start,step,objective,telemetry,clamp} from './sim.js';
+import {createEnvironment,createWorldVisuals} from './scene.js';
+import {MISSIONS,missionById} from './missions.js';
+import {XRControls} from './controls.js';
+import {headsetCommand,seatCalibration,navigationReadout} from './flight-deck.js';
+import {createModels} from './models.js';
+import {AudioSystem} from './audio.js';
+import {loadEngine} from './engine.js';
 const $=id=>document.getElementById(id);
 let T;
 try{
-  // Pin the upstream package. No npm build or backend required.
-  T=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
-}catch(err){$('loading').textContent='Unable to load the 3D engine. Check your internet connection and reload.';$('play').disabled=true;$('vr').textContent='VR unavailable';console.error(err);}
+  T=await loadEngine({onAttempt:(attempt,total)=>{$('loading').textContent='Loading 3D engine… ('+attempt+'/'+total+')';}});
+}catch(err){$('loading').textContent='Unable to load Three.js from either mirror. Check your connection and reload.';$('play').disabled=true;$('vr').disabled=true;$('vr').textContent='VR unavailable';console.error(err);}
 if(T){try{boot(T);}catch(err){$('loading').textContent='Unable to initialise WebGL: '+err.message;$('play').disabled=true;$('vr').disabled=true;$('vr').textContent='VR UNAVAILABLE';console.error(err);}}
 function boot(T){
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -144,7 +144,7 @@ function boot(T){
     $('mission').textContent=missionById(d.missionId).name.toUpperCase()+' / '+d.stage+' · '+d.objective.name;
     $('range').textContent=Math.round(d.range)+' m / '+Math.round(d.closingSpeed)+' m/s closing / '+(d.vertical>=0?'+':'')+Math.round(d.vertical)+' m Y';$('bearing-arrow').style.transform='rotate('+(d.bearing*180/Math.PI)+'deg)';
     $('speed').textContent=Math.round(d.speed);for(const k of ['heat','signature','hull']){$(k).textContent=Math.round(d[k])+'%';$(k+'-meter').value=d[k];}
-    const a=$('alert');a.className='alert '+(d.danger>.7?'danger':d.danger>.26?'warn':'');a.textContent=d.danger>.7?'TRACKED / EVADE':d.danger>.26?'CONTACT INVESTIGATING':d.cover==='MASKED'?'CONTACT MASKED':'PASSIVE / LISTENING';
+    const a=$('alert');a.className='alert '+(d.danger>.7?'danger':d.danger>.26?'warn':'');a.textContent=missionById(d.missionId).training?'CALIBRATION RANGE':d.danger>.7?'TRACKED / EVADE':d.danger>.26?'CONTACT INVESTIGATING':d.cover==='MASKED'?'CONTACT MASKED':'PASSIVE / LISTENING';
     const hazard=$('collision-warning');hazard.hidden=!d.collision;hazard.textContent=d.collision?(d.collision.urgent?'BRAKE / ':'DRIFT PATH / ')+'ROCK IMPACT IN '+d.collision.seconds.toFixed(1)+'s':'';
     $('prompt').textContent=world.message;$('systems').textContent=d.objective.label+' '+Math.round(d.objective.progress*100)+'%  ·  RADIATORS '+(d.radiators?'OPEN':'CLOSED')+'  ·  SCAN '+(d.ping>0?d.ping.toFixed(1)+'s':'READY')+'  ·  DECOYS '+d.decoys+(d.decoyCooldown>0?' ('+Math.ceil(d.decoyCooldown)+'s)':'')+'  ·  CONTACTS '+d.contacts.length+'  ·  STOP '+Math.round(d.stoppingDistance)+' m';
   }
@@ -212,7 +212,7 @@ function boot(T){
     c.fillStyle='#0a161c';c.fillRect(0,0,W,H);c.strokeStyle='#3a5961';c.lineWidth=2;c.strokeRect(12,12,W-24,H-24);
     const text=(t,x,y,size=25,color='#b2d4d5',align='left')=>{c.font='600 '+size+'px monospace';c.fillStyle=color;c.textAlign=align;c.fillText(t,x,y);};
     const bar=(label,v,x,y,color)=>{text(label,x,y,23);text(Math.round(v)+'%',x+240,y,23,color,'right');c.fillStyle='#293b42';c.fillRect(x,y+13,240,10);c.fillStyle=color;c.fillRect(x,y+13,240*clamp(v/100),10);};
-    text('SILENT VECTOR / FLIGHT',35,45,28,'#c6d7d6');text(d.status==='WON'?'EXTRACTED':d.status==='LOST'?'SIGNAL LOST':d.danger>.7?'TRACKED':d.danger>.26?'INVESTIGATE':'LISTENING',990,45,24,d.danger>.6?'#ffa99a':'#a8d8c9','right');
+    text('SILENT VECTOR / FLIGHT',35,45,28,'#c6d7d6');text(d.status==='WON'?'EXTRACTED':d.status==='LOST'?'SIGNAL LOST':missionById(d.missionId).training?'TRAINING':d.danger>.7?'TRACKED':d.danger>.26?'INVESTIGATE':'LISTENING',990,45,24,d.danger>.6?'#ffa99a':'#a8d8c9','right');
     text(d.objective.name,34,91,27,'#e8ba85');text(Math.round(d.range)+' m',34,137,41);text('VEL '+Math.round(d.speed)+' m/s',34,177,26);text('LIMIT '+d.objective.speed+'m/s · '+d.objective.range+'m',34,204,16,'#9bbac2');
     text('Y '+(d.vertical>=0?'+':'')+Math.round(d.vertical),196,137,22,'#a4c4c9');
     bar('HEAT',d.heat,34,226,d.heat>65?'#e6a066':'#a3cdd1');bar('SIGNATURE',d.signature,34,289,d.signature>55?'#e6a066':'#a3cdd1');bar('HULL',d.hull,34,352,d.hull<45?'#f29589':'#a3cdd1');

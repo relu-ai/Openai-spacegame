@@ -1,6 +1,6 @@
 # Silent Vector
 
-**Two original operations** in a browser-based hard-science-fiction space-stealth game designed for standalone WebXR headsets and desktop browsers.
+**Two original operations and a non-hostile training flight** in a browser-based hard-science-fiction space-stealth game designed for standalone WebXR headsets and desktop browsers.
 
 A small reconnaissance ship must cross a contested debris belt, recover intelligence from an isolated relay, then escape to an extraction corridor. Two autonomous patrol vessels investigate thermal emissions and active scans. Drift cold, use asteroid cover, and avoid prolonged exposure. Two disposable thermal decoys can break a pursuit long enough to manoeuvre away.
 
@@ -12,7 +12,7 @@ All five designs are original, built from equipment-driven low-poly hulls rather
 
 ## Play
 
-The repository root is a static site. Once GitHub Pages is enabled with **Deploy from a branch → main → / (root)**, it can be played at https://relu-ai.github.io/Openai-spacegame/.
+The repository root is a static site at https://relu-ai.github.io/Openai-spacegame/. The Pages entry page returned HTTP 200 in a cloud Chrome browser on 17 December 2026; the prior build stalled at “Loading flight systems”, so gameplay was not verified. The release uses conventional .js module paths and a diagnostic startup loader to improve static-host reliability. If Pages ever needs re-enabling, choose **Deploy from a branch → main → / (root)** in the repository Pages settings.
 
 Local desktop development:
 
@@ -20,7 +20,7 @@ Local desktop development:
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr; internet access to that CDN is required. WebXR requires a secure context (HTTPS or localhost) and an immersive-VR-capable browser. The game starts without package installation or build steps.
+Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr, falling back to unpkg if downloading fails or times out. Internet access to at least one mirror is required; each attempt has a 15-second timeout and an explicit failure message. WebXR requires a secure context (HTTPS or localhost) and an immersive-VR-capable browser. The game starts without package installation or build steps.
 
 ### Controls
 
@@ -44,6 +44,8 @@ In the flight controls menu, choose 30° or 45° VR snap turns and Performance (
 
 ### Operations
 
+**New pilot?** Choose 00 / Drift Check before your first hostile sortie. This calibration flight uses the same inertial physics, sensors, radiators, link requirements and collision rules, but no hostile patrols and fewer rocks. Approach the calibration beacon below 12 m/s within 85 m, then practise a five-second low-signature optical link (within 100 m, below 12 m/s, signature at most 30%) and extract below 16 m/s. Use short burns, coast and brake; the flight prompt adapts to approach speed. The ship is not invulnerable, but there is no hostile fire.
+
 Select the operation on the briefing screen, then start desktop flight or enter VR. Fly again replays the current operation; on desktop, Operations (or Pause → Abort to Operations) returns to selection. Inside VR the cockpit briefing is interactive: Y cycles operations and B launches. During flight B or Y pauses, B resumes, and Y aborts to the operation selector. At the debrief B replays and Y returns to the selector without leaving VR. Exiting VR during an active mission returns to paused desktop flight.
 
 **01 / Black Ice — intercept and extract**
@@ -62,7 +64,7 @@ Select the operation on the briefing screen, then start desktop flight or enter 
 3. The optical link needs eight uninterrupted seconds. Excess speed, high signature, range or asteroid occlusion drops the link and resets its progress (the recovered ledger is retained). The cockpit and desktop indicate the reason.
 4. Reach within 100 m of extraction at less than 28 m/s after transmission. Extraction before the link completes is not possible.
 
-Both operations show the active objective, required speed/range, progress, and an inertial drift collision forecast. A warning predicts the first rock impact within 12 seconds at current velocity, separate from the hostile-contact alert. It assumes no further manoeuvres; use the brake or strafe to change course. Desktop debrief shows hull, peak signature, tracked time, active scans, decoys and collisions/hostile hits; the VR debrief shows the same flight statistics, with replay and operations actions. The canopy-mounted flight director shows left/right heading, vertical offset, range and signed closing speed, and highlights collision and late-braking warnings.
+All three flights show the active objective, required speed/range, progress, and an inertial drift collision forecast. A warning predicts the first rock impact within 12 seconds at current velocity, separate from the hostile-contact alert. It assumes no further manoeuvres; use the brake or strafe to change course. Desktop debrief shows hull, peak signature, tracked time, active scans, decoys and collisions/hostile hits; the VR debrief shows the same flight statistics, with replay and operations actions. The canopy-mounted flight director shows left/right heading, vertical offset, range and signed closing speed, and highlights collision and late-braking warnings.
 
 ## Stealth model
 
@@ -73,18 +75,19 @@ Both operations show the active objective, required speed/range, progress, and a
 
 ## Architecture
 
-- `src/sim.mjs` — fixed-step deterministic flight, heat, collision/mission states and telemetry. No DOM or renderer dependency.
-- `src/missions.mjs` — authored scenario catalogue, seeded debris, objective rules and stage-specific briefings.
-- `src/math.mjs` — common vector math and sphere occlusion.
-- `src/sensors.mjs` — passive bearings, finite-range active echoes, aging observations and contact-based masking estimates.
-- `src/hunters.mjs` — patrol, investigation, search, tracking, thermal decoys and collision-aware steering.
-- `src/blueprints.mjs` — independent, testable original spacecraft layouts and faceted hull geometry.
-- `src/models.mjs` — Three.js geometry baking, ship templates, cockpit display/bezel and physical system strip.
-- `src/scene.mjs` — procedural environment, instanced asteroids and pooled/reused mission models.
-- `src/controls.mjs` — deterministic Quest/WebXR control mapping, snap turns and neutral re-arming.
-- `src/flight-deck.mjs` — renderer-independent seated calibration, headset menu commands and navigation readouts.
-- `src/main.mjs` — Three.js scene, WebXR sessions and control mapping, desktop UI, canvas-texture cockpit instruments and loop.
-- `src/audio.mjs` — synthesised ship and event feedback using Web Audio, including HRTF spatial cue synthesis where supported, with stereo fallback and headset orientation.
+- `src/sim.js` — fixed-step deterministic flight, heat, collision/mission states and telemetry. No DOM or renderer dependency.
+- `src/missions.js` — authored scenario catalogue, seeded debris, objective rules and stage-specific briefings.
+- `src/math.js` — common vector math and sphere occlusion.
+- `src/sensors.js` — passive bearings, finite-range active echoes, aging observations and contact-based masking estimates.
+- `src/hunters.js` — patrol, investigation, search, tracking, thermal decoys and collision-aware steering.
+- `src/blueprints.js` — independent, testable original spacecraft layouts and faceted hull geometry.
+- `src/models.js` — Three.js geometry baking, ship templates, cockpit display/bezel and physical system strip.
+- `src/scene.js` — procedural environment, instanced asteroids and pooled/reused mission models.
+- `src/controls.js` — deterministic Quest/WebXR control mapping, snap turns and neutral re-arming.
+- `src/flight-deck.js` — renderer-independent seated calibration, headset menu commands and navigation readouts.
+- `src/launch.js` and `src/engine.js` — classic-script bootstrap, ES module error reporting, pinned Three.js loading with fallback and timeout.
+- `src/main.js` — Three.js scene, WebXR sessions and control mapping, desktop UI, canvas-texture cockpit instruments and loop.
+- `src/audio.js` — synthesised ship and event feedback using Web Audio, including HRTF spatial cue synthesis where supported, with stereo fallback and headset orientation.
 - `tests/*.test.mjs` — Node's native test runner for simulation, stealth, XR controls and blueprint geometry.
 - `tests/browser_smoke.py` — optional browser interaction smoke test.
 
@@ -94,7 +97,7 @@ Both operations show the active objective, required speed/range, progress, and a
 node --test tests/*.test.mjs
 ```
 
-48 tests pass: physics, both complete missions, tactical sensing/hunter/decoy behaviour, original blueprint geometry, XR controls, simultaneous failure/extraction precedence, debrief counters and 3D drift forecasting. The conservative scripted pilot (normal flight inputs, real collisions and hunter AI) completes Ash Ledger on five field seeds in ~88.2 s with 100% hull; it also completes the original Black Ice. An additional pilot test drives both missions via the real XRControls gamepad mapping (30° snap yaw, analog triggers/strafe/vertical, no artificial pitch): Black Ice completes in 73.8 s at 93.7% hull; Ash Ledger in 87.2 s at 100% hull. Static host tests check every local module import and runtime DOM ID; a local HTTP server returned 200 for the entry, stylesheet, fleet preview and all 12 modules, with JavaScript MIME types for every module. These are simulation and static-host-contract results, not human or headset playtests. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
+54 tests pass: physics, both complete missions and the training flight, startup mirror fallback and timeout, tactical sensing/hunter/decoy behaviour, original blueprint geometry, XR controls, simultaneous failure/extraction precedence, debrief counters and 3D drift forecasting. The conservative scripted pilot (normal flight inputs, real collisions and hunter AI) completes Ash Ledger on five field seeds in ~88.2 s with 100% hull; it also completes the original Black Ice. An additional pilot test drives both missions via the real XRControls gamepad mapping (30° snap yaw, analog triggers/strafe/vertical, no artificial pitch): Black Ice completes in 73.8 s at 93.7% hull; Ash Ledger in 87.2 s at 100% hull. Drift Check also completes via the same simulated gamepad mapping. Static host tests check every local module import and runtime DOM ID; a local HTTP server returned 200 for the entry, stylesheet, fleet preview and all runtime modules, with JavaScript MIME types for every module. These are simulation and static-host-contract results, not human or headset playtests. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
 
 The local Playwright browser smoke test could not start because Chromium's executable was missing; rendering and real Quest performance therefore remain unverified. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
 
@@ -118,8 +121,8 @@ python tools/compose-lineup.py /tmp/silent-vector-previews assets/ship-lineup.jp
 
 ## Known limitations / next passes
 
-- GitHub Pages publishing status is not yet verified; Pages may need enabling in repository settings.
+- GitHub Pages HTML is confirmed live; 3D engine initialisation and real browser gameplay need confirmation after the new loader is published.
 - Test immersive WebXR controller mapping and comfort on a real Quest. Desktop browser launch also still needs verification.
 - Hunter navigation, emission ranges, pulse propagation and weapons are stylised gameplay abstractions; expand balance and combat feedback after real playtests.
-- Both authored operations are simulation-tested; human difficulty tuning, real headset verification and additional mission variety remain future work. HRTF audio is implemented but needs real headset listening tests.
+- Both authored operations and the safe calibration range are simulation-tested; human difficulty tuning, real headset verification and additional mission variety remain future work. HRTF audio is implemented but needs real headset listening tests.
 - All geometry and procedural art are original. No external game or television assets are used.

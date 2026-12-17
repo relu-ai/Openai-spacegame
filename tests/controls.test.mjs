@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {XRControls,axis,neutralInput} from '../src/controls.mjs';
+import {XRControls,axis,neutralInput} from '../src/controls.js';
 const pad=(hand,{x=0,y=0,trigger=0,grip=false,primary=false,secondary=false,short=false}={})=>({handedness:hand,gamepad:{
  axes:short?[x,y]:[0,0,x,y],buttons:[{value:trigger,pressed:trigger>.5},{pressed:grip}, {pressed:false},{pressed:false},{pressed:primary},{pressed:secondary}]
 }});

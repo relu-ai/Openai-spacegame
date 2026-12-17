@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {V,CONFIG,newWorld,start,step,contacts,telemetry} from '../src/sim.mjs';
-import {beginSweep,updateSensors,SENSOR,coverEstimate} from '../src/sensors.mjs';
-import {launchDecoy,updateDecoys,newHunter,updateHunter} from '../src/hunters.mjs';
+import {V,CONFIG,newWorld,start,step,contacts,telemetry} from '../src/sim.js';
+import {beginSweep,updateSensors,SENSOR,coverEstimate} from '../src/sensors.js';
+import {launchDecoy,updateDecoys,newHunter,updateHunter} from '../src/hunters.js';
 const advance=(w,t,input={})=>{for(let i=0;i<Math.round(t/CONFIG.step);i++)step(w,input);};
 function fixture(position=[0,0,-220]){
  const w=start(newWorld());w.rocks=[];w.player.p=[0,0,0];w.player.v=[0,0,0];

@@ -19,7 +19,7 @@
     <p class="kicker" id="briefing-kicker">OPERATION 01 / BLACK ICE</p>
     <h1>SILENT<br>VECTOR<span>.</span></h1>
     <p class="lead">A cold ship is a quiet ship.</p>
-    <label class="mission-picker" for="mission-select"><span>OPERATION</span><select id="mission-select"><option value="black-ice">01 / Black Ice</option><option value="ash-ledger">02 / Ash Ledger</option></select></label>
+    <label class="mission-picker" for="mission-select"><span>OPERATION</span><select id="mission-select"><option value="black-ice">01 / Black Ice</option><option value="ash-ledger">02 / Ash Ledger</option><option value="drift-check">00 / Drift Check (Training)</option></select></label>
     <p id="briefing-copy">Intercept a covert relay in a debris belt. Recover its intelligence and reach extraction without becoming a target.</p>
     <ol id="briefing-steps" class="briefing-steps"><li>Close on the relay. Slow to collect data.</li><li>Drift cold. Read bearings, scan selectively, and use rock cover or a thermal decoy.</li><li>Escape with the intelligence intact.</li></ol>
     <div class="actions"><button id="play" disabled>BEGIN DESKTOP MISSION</button><button id="vr" class="secondary" disabled>CHECKING VR...</button><button id="abort" class="secondary" hidden>ABORT TO OPERATIONS</button></div>
@@ -28,5 +28,6 @@
   </div>
 </section>
 <section id="result" class="overlay" hidden><div class="panel"><p class="kicker" id="result-kicker">MISSION COMPLETE</p><h1 id="result-title">EXTRACTED.</h1><p id="result-copy"></p><dl id="debrief" class="debrief"></dl><div class="actions"><button id="restart">FLY AGAIN</button><button id="mission-menu" class="secondary">OPERATIONS</button><button id="exit-vr" class="secondary" hidden>EXIT VR</button></div></div></section>
-<script type="module" src="./src/main.mjs"></script>
+<noscript><p class="noscript">JavaScript is required to start Silent Vector.</p></noscript>
+<script src="./src/launch.js"></script>
 </body></html>

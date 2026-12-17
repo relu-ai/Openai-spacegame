@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {shipBlueprint,MATERIAL_KEYS,ringHullPositions} from '../src/blueprints.mjs';
-import {cueDirection} from '../src/audio.mjs';
+import {shipBlueprint,MATERIAL_KEYS,ringHullPositions} from '../src/blueprints.js';
+import {cueDirection} from '../src/audio.js';
 const classes=['recon','patrol','picket','relay','freight'];
 const roles=(type,role)=>shipBlueprint(type).filter(p=>p.role===role);
 test('each spacecraft blueprint is deterministic, finite and within a static material budget',()=>{

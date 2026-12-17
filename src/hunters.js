@@ -1,7 +1,7 @@
 // Patrols operate on noisy observations and bounded predictions rather than
 // omniscient position updates. Actual target coordinates are only used by the
 // sensor/weapon resolution layer, never as a hidden navigation waypoint.
-import {V,clamp,lineClear,approach} from './math.mjs';
+import {V,clamp,lineClear,approach} from './math.js';
 const PROBE_INTERVAL=.30;
 export function newHunter(name,path,offset,index){
   return {name,index,p:[...path[offset]],v:[0,0,0],path:path.map(v=>[...v]),waypoint:(offset+1)%path.length,

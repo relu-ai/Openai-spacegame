@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {seatCalibration,headsetCommand,navigationReadout} from '../src/flight-deck.mjs';
-import {XRControls} from '../src/controls.mjs';
-import {V,CONFIG,newWorld,start,step,objective,clamp} from '../src/sim.mjs';
+import {seatCalibration,headsetCommand,navigationReadout} from '../src/flight-deck.js';
+import {XRControls} from '../src/controls.js';
+import {V,CONFIG,newWorld,start,step,objective,clamp} from '../src/sim.js';
 const approximate=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b);
 test('seated calibration cancels translation and horizontal heading but keeps physical pitch',()=>{
  const pos={x:1.15,y:1.62,z:-.38},yaw=-Math.PI/3,pitch=.27;
@@ -37,7 +37,7 @@ test('flight director names signed heading, altitude, closing speed and late bra
 });
 const pad=(hand,{x=0,y=0,trigger=0}={})=>({handedness:hand,gamepad:{axes:[0,0,x,y],buttons:[{value:trigger,pressed:trigger>.5},{pressed:false},{pressed:false},{pressed:false},{pressed:false},{pressed:false}]}});
 const analog=n=>n===0?0:Math.sign(n)*(.16+.84*Math.min(1,Math.abs(n)));
-for(const id of ['black-ice','ash-ledger']){
+for(const id of ['black-ice','ash-ledger','drift-check']){
  test(id+' can be completed through actual Quest control mapping, no artificial pitch',()=>{
   const w=start(newWorld(91287,id)),c=new XRControls();c.read([pad('left'),pad('right')]);let phase=0,snapAt=0,snaps=0;
   const route=[[150,155,-225],[380,155,-405],[535,0,-575]];
@@ -45,7 +45,8 @@ for(const id of ['black-ice','ash-ledger']){
    const s=w.player;
    if(id==='black-ice'&&w.stage==='EXTRACT'&&phase<2&&V.dist(s.p,route[phase])<35)phase++;
    const goal=id==='black-ice'&&w.stage==='EXTRACT'?route[phase]:objective(w),delta=V.sub(goal,s.p),range=V.len(delta);
-   const desired=V.mul(V.norm(delta),Math.min(id==='ash-ledger'?(w.stage==='UPLINK'?20:23):25,Math.max(0,(range-(id==='ash-ledger'?55:28))*(id==='ash-ledger'?.27:.3)))),dv=V.sub(desired,s.v);
+   const max=id==='drift-check'?15:id==='ash-ledger'?(w.stage==='UPLINK'?20:23):25,standoff=id==='ash-ledger'?55:28;
+   const desired=V.mul(V.norm(delta),Math.min(max,Math.max(0,(range-standoff)*(id==='ash-ledger'?.27:.3)))),dv=V.sub(desired,s.v);
    const horizontal=Math.hypot(dv[0],dv[2]),yaw=horizontal>.4?Math.atan2(dv[0],-dv[2]):s.yaw,err=Math.atan2(Math.sin(yaw-s.yaw),Math.cos(yaw-s.yaw));
    let snap=0;if(Math.abs(err)>Math.PI/10&&t>=snapAt&&horizontal>.6){snap=Math.sign(err);snapAt=t+.15;}
    const f=[Math.sin(s.yaw),0,-Math.cos(s.yaw)],right=[Math.cos(s.yaw),0,Math.sin(s.yaw)];

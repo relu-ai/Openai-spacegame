@@ -1,6 +1,6 @@
 // Player-facing instruments: passive reception has bearing but no range;
 // active echoes are finite-range, line-of-sight snapshots, never live GPS.
-import {V,clamp,lineClear,angle,forward} from './math.mjs';
+import {V,clamp,lineClear,angle,forward} from './math.js';
 export const SENSOR=Object.freeze({range:720,waveSpeed:400,passiveInterval:.30,passiveMemory:1.45,fixFresh:2.5,fixMemory:12});
 export const newSensors=()=>({tracks:{},nextPassive:0,sweep:null});
 export function beginSweep(w){

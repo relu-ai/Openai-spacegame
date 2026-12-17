@@ -1,4 +1,4 @@
-import {shipBlueprint,ringHullPositions} from './blueprints.mjs';
+import {shipBlueprint,ringHullPositions} from './blueprints.js';
 // Bakes static, textureless components into one geometry per material. Ship
 // templates are constructed once; every mission reuses their GPU buffers.
 export function mergeStatic(T,source,name='batched'){

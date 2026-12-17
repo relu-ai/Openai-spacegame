@@ -13,3 +13,5 @@
 #telemetry{bottom:110px}
 @media(max-width:600px){#telemetry{bottom:132px}}
 @media(max-height:740px){.overlay{align-items:flex-start}.panel{padding-top:10px}.panel>h1{font-size:clamp(48px,8vw,86px);margin-bottom:17px}}
+
+.noscript{position:fixed;left:20px;bottom:20px;background:#15212a;border:1px solid #d6a373;padding:14px;color:#e0d9cc;z-index:20}

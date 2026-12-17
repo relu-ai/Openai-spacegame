@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {V,CONFIG,newWorld,start,step,objective,telemetry,collisionForecast} from '../src/sim.mjs';
-import {MISSIONS,missionById} from '../src/missions.mjs';
+import {V,CONFIG,newWorld,start,step,objective,telemetry,collisionForecast} from '../src/sim.js';
+import {MISSIONS,missionById} from '../src/missions.js';
 const tick=(w,seconds=1,input={})=>{for(let i=0;i<Math.round(seconds/CONFIG.step);i++)step(w,input);return w;};
 function free(){const w=start(newWorld(91287,'ash-ledger'));w.rocks=[];w.hunters=[];return w;}
 function readyLink(){
@@ -76,4 +76,18 @@ test('Ash Ledger is fully flyable with real mechanics and hunters on five field 
     }
     assert.deepEqual([...stages],['RECON','UPLINK','EXTRACT']);assert.equal(w.status,'WON',String(seed));assert.ok(w.player.hull>80,String(seed));assert.ok(w.time<120);assert.equal(w.transmitted,1);
   }
+});
+
+test('Drift Check provides a non-hostile calibration range with real flight and thermal gates',()=>{
+ const w=start(newWorld(91287,'drift-check'));assert.equal(w.hunters.length,0);assert.equal(w.rocks.length,16);
+ step(w);assert.match(w.message,/Tap thrust/);
+ for(let i=0;i<40;i++)step(w,{thrust:1});step(w,{});
+ assert.match(w.message,/coast/);
+ w.player.p=[...w.relay];w.player.v=[13,0,0];step(w);assert.equal(w.data,0);assert.match(w.message,/Brake/);
+ w.player.v=[0,0,0];w.rocks=[];for(let i=0;i<250;i++)step(w,{});
+ assert.equal(w.stage,'UPLINK');
+ w.player.p=[...w.uplink];w.player.heat=90;step(w);assert.equal(w.transmitted,0);assert.match(w.message,/Signature/);
+ w.player.heat=0;for(let i=0;i<310;i++)step(w,{});
+ assert.equal(w.stage,'EXTRACT');w.player.p=[...w.extraction];step(w);
+ assert.equal(w.status,'WON');assert.match(w.message,/Calibration complete/);
 });

@@ -1,9 +1,9 @@
 // Silent Vector: deterministic, renderer-independent fixed-step mission simulation.
 // Distance in metres, speed in metres/sec, heat/signature as 0..100 units.
-import {V,clamp,rng,forward,lineClear} from './math.mjs';
-import {newHunter,updateHunter,updateDecoys,launchDecoy} from './hunters.mjs';
-import {missionById,createRocks,objective,objectiveInfo,updateMission} from './missions.mjs';
-import {newSensors,beginSweep,updateSensors,contacts,coverEstimate,SENSOR} from './sensors.mjs';
+import {V,clamp,rng,forward,lineClear} from './math.js';
+import {newHunter,updateHunter,updateDecoys,launchDecoy} from './hunters.js';
+import {missionById,createRocks,objective,objectiveInfo,updateMission} from './missions.js';
+import {newSensors,beginSweep,updateSensors,contacts,coverEstimate,SENSOR} from './sensors.js';
 export {V,clamp,rng,forward,lineClear,contacts};
 export const CONFIG=Object.freeze({step:1/60,maxSpeed:95,thrust:21,brake:27,pingCooldown:7,pingDuration:SENSOR.range/SENSOR.waveSpeed});
 export function newWorld(seed=91287,missionId='black-ice'){

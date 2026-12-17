@@ -1,5 +1,5 @@
-import {V,rng,clamp,objective} from './sim.mjs';
-import {missionById} from './missions.mjs';
+import {V,rng,clamp,objective} from './sim.js';
+import {missionById} from './missions.js';
 // Static environment and mission rendering. The simulation stays separate.
 export function createEnvironment(T,scene){
   const rand=rng(4312),stars=new Float32Array(2100*3),colors=new Float32Array(stars.length);

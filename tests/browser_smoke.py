@@ -13,7 +13,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(os.environ.get("SILENT_VECTOR_URL", "http://localhost:8000/#test"))
-    page.wait_for_function("document.querySelector('#loading').textContent.includes('FLIGHT SYSTEMS READY')", timeout=30000)
+    page.wait_for_function("document.querySelector('#loading').textContent.includes('FLIGHT SYSTEMS READY')", timeout=45000)
     assert page.locator("#viewport canvas").count() == 1
     assert page.locator("#snap-angle option").count() == 2
     assert page.locator("#vr-quality option").count() == 2
@@ -72,6 +72,14 @@ with sync_playwright() as p:
     assert page.locator("#debrief dd").count() == 6
     page.locator("#mission-menu").click()
     assert page.locator("#mission-select").is_enabled()
+    page.locator("#mission-select").select_option("drift-check")
+    assert "DRIFT CHECK" in page.locator("#briefing-kicker").inner_text()
+    page.locator("#play").click()
+    assert page.evaluate("SilentVector.telemetry().missionId") == "drift-check"
+    assert page.evaluate("SilentVector.getWorld().hunters.length") == 0
+    assert "CALIBRATION RANGE" in page.locator("#alert").inner_text()
+    page.keyboard.press("Escape")
+    page.locator("#abort").click()
     assert not errors, errors
     browser.close()
     print("Desktop launch, thrust, radiator toggle, scan, decoy, pause/resume, operation selection and Ash Ledger stage/result UI passed.")

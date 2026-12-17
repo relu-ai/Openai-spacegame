@@ -1,5 +1,5 @@
 // Renderer-independent seated cockpit utilities and in-headset UI commands.
-import {clamp} from './math.mjs';
+import {clamp} from './math.js';
 
 // A positive rotation about Y maps a rightward-facing view back to the nose.
 // Keep the physical pitch and roll; translating/yawing the tracking origin is

@@ -1,6 +1,6 @@
 // Authored operations, original locations and mission parameters. Keep the
 // geometry/briefing in one place so adding a scenario doesn't fork flight logic.
-import {V,rng,clamp,lineClear} from './math.mjs';
+import {V,rng,clamp,lineClear} from './math.js';
 export const MISSIONS=Object.freeze({
   'black-ice':{
     id:'black-ice',number:'01',name:'Black Ice',
@@ -35,6 +35,19 @@ export const MISSIONS=Object.freeze({
       {p:[330,-115,-430],r:82},{p:[675,65,-410],r:69},{p:[100,65,-585],r:73},
       {p:[485,-120,-620],r:53}
     ]
+  },
+  'drift-check':{
+    id:'drift-check',number:'00',name:'Drift Check',training:true,rockCount:16,
+    summary:'A quiet calibration range. Learn inertial flight, braking, and low-signature operation without hostile patrols.',
+    briefing:['Use short thrust bursts, then release. Approach the beacon within 85 m, below 12 m/s.','Fly to the optical terminal. Keep below 12 m/s and 30% signature for five seconds.','Approach the exit gate below 16 m/s. No hostile vessels in this range.'],
+    start:[0,0,230],recon:[35,0,-125],reconModel:'relay',reconName:'CAL BEACON',reconRange:85,reconSpeed:12,reconSeconds:4,
+    uplink:[260,65,-260],uplinkRange:100,uplinkSpeed:12,uplinkSignature:30,uplinkSeconds:5,
+    extraction:[415,0,-465],extractRange:70,extractSpeed:16,
+    patrols:[],
+    fixedRocks:[
+      {p:[-145,-25,20],r:48},{p:[140,-60,80],r:42},{p:[-145,65,-245],r:55},
+      {p:[370,-90,-205],r:45},{p:[500,75,-310],r:46}
+    ]
   }
 });
 export function missionById(id){return Object.hasOwn(MISSIONS,id)?MISSIONS[id]:MISSIONS['black-ice'];}
@@ -47,7 +60,7 @@ export function createRocks(mission,seed){
   const points=[mission.start,mission.recon,...(mission.uplink?[mission.uplink]:[]),mission.extraction];
   // Preserve Black Ice's original seed/layout. New operations reserve broad
   // approach corridors, not a guaranteed safe path from every angle.
-  for(let attempt=0;rocks.length<52&&attempt<20000;attempt++){
+  for(let attempt=0;rocks.length<(mission.rockCount??52)&&attempt<20000;attempt++){
     const q=[(random()-.5)*1660,(random()-.5)*550,(random()-.5)*1660-80],r=22+random()*54;
     if(mission.id==='black-ice'){
       const routeX=q[2]>-170?0:(-170-q[2])*1.32;
@@ -73,21 +86,25 @@ export function updateMission(w,dt){
   if(w.stage==='RECON'){
     if(inRange&&slow){
       w.data=clamp(w.data+dt/m.reconSeconds);w.message='Receiving data. Hold position.';
-      if(w.data>=1){w.stage=m.uplink?'UPLINK':'EXTRACT';w.message=m.uplink?'Ledger recovered. Proceed to optical terminal.':'Data secured. Reach extraction.';emit('data');}
+      if(w.data>=1){w.stage=m.uplink?'UPLINK':'EXTRACT';w.message=m.training?'Calibration data received. Proceed to optical terminal.':m.uplink?'Ledger recovered. Proceed to optical terminal.':'Data secured. Reach extraction.';emit('data');}
+    }else if(m.training){
+      if(inRange||range<o.range+speed*speed/(2*27)+50)w.message='Brake below 12 m/s and hold near the beacon.';
+      else if(speed<5)w.message='Aim at the beacon. Tap thrust to accelerate.';
+      else w.message='Release thrust and coast. Speed remains until braking.';
     }else w.message=inRange?'Reduce velocity below '+o.speed+' m/s.':'Approach '+o.name.toLowerCase()+' within '+o.range+' m.';
   }else if(w.stage==='UPLINK'){
     const cold=s.signature<=m.uplinkSignature,clear=lineClear(s.p,w.uplink,w.rocks);
     if(inRange&&slow&&cold&&clear){
       w.transmitted=clamp(w.transmitted+dt/m.uplinkSeconds);w.message='Optical transmission. Hold cold and steady.';
-      if(w.transmitted>=1){w.stage='EXTRACT';w.message='Ledger transmitted. Reach extraction.';emit('uplink');}
+      if(w.transmitted>=1){w.stage='EXTRACT';w.message=m.training?'Cold link verified. Proceed to exit gate.':'Ledger transmitted. Reach extraction.';emit('uplink');}
     }else{
       // This fragile optical transmission needs an uninterrupted connection.
       // A dropped link resets the packet transfer, but not the recovered ledger.
       w.transmitted=0;
-      w.message=!inRange?'Approach optical terminal within '+o.range+' m.':!slow?'Slow below '+o.speed+' m/s for optical link.':!clear?'Optical path blocked. Reposition.':'Signature above 30%. Coast, close radiators when cool.';
+      w.message=!inRange?'Approach optical terminal within '+o.range+' m.':!slow?'Slow below '+o.speed+' m/s for optical link.':!clear?'Optical path blocked. Reposition.':'Signature above '+m.uplinkSignature+'%. Coast, close radiators when cool.';
     }
   }else{
     w.message=inRange?'Slow below '+o.speed+' m/s to extract.':'Proceed to extraction. Avoid sustained exposed burns.';
-    if(inRange&&slow){w.status='WON';w.message=m.uplink?'Extraction complete. Ledger delivered.':'Extraction complete. Intelligence recovered.';emit('win');}
+    if(inRange&&slow){w.status='WON';w.message=m.training?'Calibration complete. Cleared for field operations.':m.uplink?'Extraction complete. Ledger delivered.':'Extraction complete. Intelligence recovered.';emit('win');}
   }
 }

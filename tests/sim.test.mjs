@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {V,CONFIG,newWorld,start,step,lineClear,objective,telemetry} from '../src/sim.mjs';
+import {V,CONFIG,newWorld,start,step,lineClear,objective,telemetry} from '../src/sim.js';
 const tick=(w,input={},seconds=1)=>{for(let n=0;n<Math.round(seconds/CONFIG.step);n++)step(w,input,CONFIG.step);return w;};
 const free=()=>{const w=start(newWorld());w.hunters=[];w.rocks=[];return w;};
 test('world generation deterministic with separated rocks and protected endpoints',()=>{
