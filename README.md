@@ -1,129 +1,183 @@
-# Silent Vector
+# Vrspacegame
 
-**Two original operations and a non-hostile training flight** in a browser-based hard-science-fiction space-stealth game designed for standalone WebXR headsets and desktop browsers.
+A stealth game in space for VR headsets, running in the browser. You fly a small unarmed ship through an asteroid field. Something armed is looking for you.
 
-A small reconnaissance ship must cross a contested debris belt, recover intelligence from an isolated relay, then escape to an extraction corridor. Two autonomous patrol vessels investigate thermal emissions and active scans. Drift cold, use asteroid cover, and avoid prolonged exposure. Two disposable thermal decoys can break a pursuit long enough to manoeuvre away.
+**Play it:** open [relu-ai.github.io/Vrspacegame](https://relu-ai.github.io/Vrspacegame/) in the Quest browser and press **Enter VR**. It also runs on a flat screen for a quick look.
 
-## Spacecraft
+It is a prototype, built to find out what makes the idea frightening and fun before any move to Unity.
 
-![Procedural spacecraft geometry preview](assets/ship-lineup.jpg)
+## Contents
 
-All five designs are original, built from equipment-driven low-poly hulls rather than imported assets. The recon courier has stowed radiators and heat sink bays; the twin-drive patrol has outriggers, open trusses and radiator banks; the tall sentinel has vertical radiator stacks and a sensor tower; the relay has a parabolic dish and power arrays; the freighter uses eight removable cargo cassettes. The first mission uses the courier in the briefing, the patrol and sentinel as hunters, and the relay as the objective. Ash Ledger uses the freighter as its recovery objective and a relay as its optical transmission terminal. This image is an offline Blender geometry review, not a WebGL gameplay screenshot.
+- [How to play](#how-to-play)
+- [The rules of the world](#the-rules-of-the-world)
+- [Getting started](#getting-started)
+- [Project layout](#project-layout)
+- [How it works](#how-it-works)
+- [Tuning](#tuning)
+- [Simulated fights](#simulated-fights)
+- [Headset tests](#headset-tests)
+- [Publishing](#publishing)
+- [Known limits](#known-limits)
 
-## Play
+## How to play
 
-The repository root is a static site at https://relu-ai.github.io/Openai-spacegame/. **Current verified release: https://relu-ai.github.io/Openai-spacegame/?v=0.6.1** (the version query avoids an older cached entry page). The Pages entry returned HTTP 200 in cloud Chrome on 17 December 2026. The browser also loaded Three.js, but its WebGL context was disabled (reported GL_VENDOR/GL_RENDERER Disabled). The release uses conventional .js paths, a diagnostic loader, and a GPU-independent tactical desktop fallback. The HTML publication and automatic tactical fallback are verified in the versioned release. Immersive rendering is not yet verified. If Pages ever needs re-enabling, choose **Deploy from a branch → main → / (root)** in the repository Pages settings.
+You win by not dying: break contact, go cold and drift away. Your ship has no weapons.
 
-Local desktop development:
+### Controls (Quest controllers)
 
-```sh
-python -m http.server 8000
-```
+| Control | Does |
+|---|---|
+| Right trigger | Thrust. The last part of the pull gives far more power, and far more heat |
+| Right hand | Steers. The ship points along the line from your hand. Where your hand is when you first squeeze counts as straight ahead |
+| Left trigger | Brake. It makes no heat |
+| X | One scan pulse, with a 2.5 second cooldown |
+| Both grips | Hold the view like a ball: turn it, roll it, zoom it |
+| Right thumbstick | Turn the view. Click to recentre |
+| Y | Show frame rate and detail level |
 
-Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr, falling back to unpkg if downloading fails or times out. Internet access to at least one mirror is required for 3D; each attempt has a 15-second timeout. If the download or WebGL context fails, a Canvas 2D tactical sensor display uses the same simulation and desktop controls. You can explicitly select it by appending `?mode=tactical` to the game URL; it is not immersive VR. WebXR requires a secure context (HTTPS or localhost) and an immersive-VR-capable browser. The game starts without package installation or build steps.
+With bare hands, pinch right to fly, left to brake, and both to hold the view. Scanning needs a controller.
 
-### Controls
+### Flat screen
 
-| Action | Desktop | Quest / WebXR |
-| --- | --- | --- |
-| Thrust | W (S reverse) | Right trigger |
-| Brake | Space | Left trigger |
-| Strafe | A/D | Left stick X |
-| Vertical translation | R/F | Left stick Y |
-| Steer | Arrow keys / mouse drag | Right stick snap yaw |
-| Active scan | E | Right A |
-| Radiators | Q | Left X |
-| Deploy thermal decoy | C | Right grip (squeeze) |
-| Pause/resume | Escape | B or Y to pause; B to resume |
-| Restart | Fly again button | B after mission |
-| Select operations | Operation selector / Abort to Operations | Y to cycle on briefing; Y to return to operations from pause/result |
-| Recenter seat | — | Left grip (look straight ahead before pressing) |
-| Look around | Mouse drag steers vessel | Headset view, independent of craft yaw |
+Drag from the ship to fly, drag space to turn, scroll or pinch to zoom, `G` to scan, `Space` to brake. `T` fires a test torpedo at you and `F` changes the flight mode.
 
-In the flight controls menu, choose 30° or 45° VR snap turns and Performance (0.90 XR framebuffer scale) or Quality (1.0). Game controls remain seated-relative, with no artificial pitch/roll in VR. The initial headset pose sets the seat tracking origin; look straight ahead and press left grip to realign it at any time. Two tracked controllers are required to launch or resume headset flight. A missing controller pauses an active flight; reconnect and release held inputs before resuming. On returning from a hidden or blurred headset session, release triggers and sticks to re-arm movement. Controller haptics are optional and used only for meaningful alerts.
+## The rules of the world
 
-### Operations
+The hunter flies with the same helm code as you, and both ships are found through the same kinds of evidence.
 
-**New pilot?** Choose 00 / Drift Check before your first hostile sortie. This calibration flight uses the same inertial physics, sensors, radiators, link requirements and collision rules, but no hostile patrols and fewer rocks. Approach the calibration beacon below 12 m/s within 85 m, then practise a five-second low-signature optical link (within 100 m, below 12 m/s, signature at most 30%) and extract below 16 m/s. Use short burns, coast and brake; the flight prompt adapts to approach speed. The ship is not invulnerable, but there is no hostile fire.
+**Flight.** Ships keep their momentum, with a little help turning while under thrust. Hard, sustained turns drain the pilot's reserve and narrow your vision. It never blacks you out completely.
 
-Select the operation on the briefing screen, then start desktop flight or enter VR. Fly again replays the current operation; on desktop, Operations (or Pause → Abort to Operations) returns to selection. Inside VR the cockpit briefing is interactive: Y cycles operations and B launches. During flight B or Y pauses, B resumes, and Y aborts to the operation selector. At the debrief B replays and Y returns to the selector without leaving VR. Exiting VR during an active mission returns to paused desktop flight.
+**Being seen**
 
-**01 / Black Ice — intercept and extract**
+- *Heat.* The range you can be seen from grows exponentially with thrust. Rocks block it.
+- *Active scanning.* A pulse maps the rocks out to about 82 km and can be heard for a long way, even round rocks. Anyone who uses an active scanner can be located by one.
+- *Passive listening* is always on. A pulse from the hunter rolls over the rocks in pink, and you hear it as it passes.
+- *Cold and quiet*, you are a small ship among thousands of rocks.
 
-1. Follow the pale objective marker to the relay. Get within 110 m and below 22 m/s to receive nine seconds of intelligence.
-2. The objective moves to the extraction point automatically when the transfer completes.
-3. Approach within 100 m of extraction below 28 m/s. Watch your signature and hull. A collision or sustained enemy lock can destroy the ship.
-4. If a rock interrupts the direct approach, strafe or climb above it. A short burn followed by coasting is often safer than full thrust. Radiators release heat faster but increase immediate signature; the active scan reveals contacts while advertising your last position.
-5. The cockpit tactical scope is relative to craft heading: orange edge arcs are fresh passive bearings (range unknown); orange diamonds are measured active fixes; hollow diamonds and expanding circles indicate old or uncertain fixes. Pale amber is the mission objective, blue marks own decoys and drift vector, dim circles indicate nearby rocks. Objective range/vertical offset and braking distance are shown. For VR, steer the craft independently of headset look.
-6. Deploy a thermal decoy only when it buys enough time to drift or manoeuvre away. There are two per flight, with a four-second cooldown. They drift away from your ship, radiate for up to 19 seconds and can absorb a hostile shot; the patrol can reacquire you if you stay close.
+| Your engine | You can see a ship like you from | The hunter sees you from |
+|---|---|---|
+| Off, or braking | 16 km | 16 to 20 km |
+| Half trigger | 31 km | 39 km |
+| 85% trigger | 51 km | 68 km |
+| Full | 303 km | 447 km |
 
-**02 / Ash Ledger — recover, transmit, extract**
+**Seeing the hunter.** It looks like nothing much until your scan identifies it. Then you see the ship for a few seconds, unless a rock is in front of it.
 
-1. Approach the silent freighter within 125 m at less than 18 m/s. Hold for eight seconds to recover the manifest.
-2. Follow the new green objective marker to the optical terminal. Within 145 m, slow below 16 m/s, maintain signature at or below 30%, and keep a direct optical path. Let the ship cool and drift; radiators, braking and active scans can push signature above the limit.
-3. The optical link needs eight uninterrupted seconds. Excess speed, high signature, range or asteroid occlusion drops the link and resets its progress (the recovered ledger is retained). The cockpit and desktop indicate the reason.
-4. Reach within 100 m of extraction at less than 28 m/s after transmission. Extraction before the link completes is not possible.
+**The hunter** does not hide. It pulses as it searches, locks on as soon as it sees you, holds you in a targeting beam you can hear, and fires. It can have two torpedoes in the air. If you are behind a rock it may shoot the rock.
 
-All three flights show the active objective, required speed/range, progress, and an inertial drift collision forecast. A warning predicts the first rock impact within 12 seconds at current velocity, separate from the hostile-contact alert. It assumes no further manoeuvres; use the brake or strafe to change course. Desktop debrief shows hull, peak signature, tracked time, active scans, decoys and collisions/hostile hits; the VR debrief shows the same flight statistics, with replay and operations actions. The canopy-mounted flight director shows left/right heading, vertical offset, range and signed closing speed, and highlights collision and late-braking warnings.
+**Nukes** have momentum too. They swing round and burn like a ship, with a thruster slightly weaker than yours at full. About a second from impact they commit, and you hear the countdown. They also go off when they run out of fuel.
 
-## Stealth model
+- Inside 4.5 km with nothing in between, you die.
+- A shock front rolls outward, breaking rocks, throwing others and leaving them red hot.
+- Splinters wear down your hull, which repairs slowly.
+- The glowing haze blocks sensors, and its flash hides your engine for a few seconds. That is your way out.
 
-- **Passive:** receives heat emissions through clear line of sight; samples a slightly noisy bearing/elevation only, fading after 1.45 seconds without reception.
-- **Active:** an expanding 720 m scan travels over 1.8 seconds. A clear return gives a measured position snapshot; rock cover blocks the echo. Old fixes remain at the recorded location, become hollow and gain uncertainty, then vanish after 12 seconds. The scan advertises a noisy source position to patrol receivers (weaker range through debris) and raises your heat.
-- **Hunters:** periodically sample candidate sources, favour sustained strong returns, build confidence, investigate and track, then search around a bounded prediction of the last measurement when a contact is lost. They cannot directly follow your hidden position or fire through rock cover. A decoy is another thermal source, not a guaranteed invisibility button.
-- **Cover:** the scope estimates masking only against known contact directions; no received contact means cover is unknown, not guaranteed. Threat warnings indicate targeting risk.
+## Getting started
 
-## Architecture
-
-- `src/sim.js` — fixed-step deterministic flight, heat, collision/mission states and telemetry. No DOM or renderer dependency.
-- `src/missions.js` — authored scenario catalogue, seeded debris, objective rules and stage-specific briefings.
-- `src/math.js` — common vector math and sphere occlusion.
-- `src/sensors.js` — passive bearings, finite-range active echoes, aging observations and contact-based masking estimates.
-- `src/hunters.js` — patrol, investigation, search, tracking, thermal decoys and collision-aware steering.
-- `src/blueprints.js` — independent, testable original spacecraft layouts and faceted hull geometry.
-- `src/models.js` — Three.js geometry baking, ship templates, cockpit display/bezel and physical system strip.
-- `src/scene.js` — procedural environment, instanced asteroids and pooled/reused mission models.
-- `src/controls.js` — deterministic Quest/WebXR control mapping, snap turns and neutral re-arming.
-- `src/flight-deck.js` — renderer-independent seated calibration, headset menu commands and navigation readouts.
-- `src/launch.js` and `src/engine.js` — classic-script bootstrap, ES module error reporting, pinned Three.js loading with fallback and timeout.
-- `src/tactical.js` — Canvas 2D desktop fallback using the same mission simulation and sensor-limited contact display.
-- `src/main.js` — Three.js scene, WebXR sessions and control mapping, desktop UI, canvas-texture cockpit instruments and loop.
-- `src/audio.js` — synthesised ship and event feedback using Web Audio, including HRTF spatial cue synthesis where supported, with stereo fallback and headset orientation.
-- `tests/*.test.mjs` — Node's native test runner for simulation, stealth, XR controls and blueprint geometry.
-- `tests/browser_smoke.py` — optional browser interaction smoke test.
-
-## Tests and status
+You need Node 18 or later. The tests also need Python 3 with Playwright.
 
 ```sh
-node --test tests/*.test.mjs
+npm install
+npm run build     # writes index.html
+npm run serve     # http://localhost:8000
 ```
 
-58 tests pass: physics, both complete missions and the training flight, startup mirror fallback and timeout, 2D tactical scope geometry and a simulated DOM/canvas lifecycle (start, keyboard, pause, mission selection and debrief), tactical sensing/hunter/decoy behaviour, original blueprint geometry, XR controls, simultaneous failure/extraction precedence, debrief counters and 3D drift forecasting. The conservative scripted pilot (normal flight inputs, real collisions and hunter AI) completes Ash Ledger on five field seeds in ~88.2 s with 100% hull; it also completes the original Black Ice. An additional pilot test drives both missions via the real XRControls gamepad mapping (30° snap yaw, analog triggers/strafe/vertical, no artificial pitch): Black Ice completes in 73.8 s at 93.7% hull; Ash Ledger in 87.2 s at 100% hull. Drift Check also completes via the same simulated gamepad mapping. Static host tests check every local module import and runtime DOM ID; a local HTTP server returned 200 for the entry, stylesheet, fleet preview and all runtime modules (18 files in total plus the two versioned launch URLs), with JavaScript MIME types for every module. These are simulation and static-host-contract results, not human or headset playtests. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
+WebXR needs `https` or `localhost`. To try a local build on a headset, forward the port over USB with `adb reverse tcp:8000 tcp:8000` and open `http://localhost:8000` on the Quest.
 
-The local Playwright browser smoke test could not start because Chromium's executable was missing. Cloud Chrome loaded the public versioned release and automatically entered tactical mode because WebGL was disabled. A live interaction smoke check also explicitly selected Drift Check, launched, applied thrust, toggled radiators, activated scan, spent a decoy, paused and resumed; the visible HUD and canvas updated. A full browser sortie and 3D rendering/real Quest performance remain unverified. The 58 local automated tests include simulated full flights, not physical headset tests. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
+## Project layout
+
+```
+index.html            Built page, served by GitHub Pages. Do not edit by hand
+src/
+  main.js             Rendering, input, sound, scanning and the frame loop
+  sim.js              Physics: ships, rocks, torpedoes, blasts, heat, line of sight, G
+  enemy.js            The hunter: what it senses, decides and does
+  page.html           Page shell that the build fills in
+tools/
+  build.mjs           Bundles src/ into index.html
+  sim/                Simulated fights, run in Node with no graphics
+tests/
+  harness.py          Emulated Quest 3 in Chromium
+  run.py              The headset tests
+```
+
+`sim.js` and `enemy.js` never touch the screen, so whole fights can run in Node. They are also the parts worth carrying over to another engine.
+
+## How it works
+
+**Units.** One unit is 250 m. The simulation runs 3.6 times faster than real time, so the constants in `sim.js` are in simulation seconds.
+
+**The state** is one plain object, `w`: your ship `w.s`, the hunter `w.foe`, torpedoes `w.ts`, rocks `w.rocks`, moving rocks `w.loose`, splinters `w.shrap` and blast haze `w.clouds`. Each step queues events in `w.ev`, which `main.js` turns into sound, light and vibration.
+
+**The asteroid field** is endless. Space is split into 6.5 km cells, and a hash decides whether each holds a rock, so the field is the same every time you pass. A rock always sits fully inside its own cell, which keeps line-of-sight checks cheap.
+
+**Moving rocks.** A blast takes rocks out of the grid and into a capped list of moving bodies. They slow, come to rest, and freeze when far away.
+
+**Drawing rocks.** Each shape is drawn in batches at several levels of detail. Inside visual range a rock shows the faces your ship has seen. Beyond it you get an outline. If the frame rate drops, detail goes first and then range.
+
+**Torpedo guidance.** `meet()` in `sim.js` finds the one direction to burn in, held, that brings the torpedo to its target. The same sum covers closing in, overshooting and coming back.
+
+**The hunter** moves between a few states in `decide()`: `listen`, `search`, `stalk`, `tail` (close in) and `relocate`. `track()` holds what it believes about you, which drifts once it loses sight of you.
+
+**Sound** is synthesised with Web Audio. There are no audio files.
+
+## Tuning
+
+| What | Where |
+|---|---|
+| Thrust, sensor ranges, torpedo speed and fuse | `K` in `src/sim.js` |
+| How heat turns into range | `seenFrom` in `src/sim.js` |
+| Fireball, shock reach and speed | `FIRE`, `BLAST`, `FRONT` in `src/sim.js` |
+| Haze size and how long it hides you | `DUST` in `src/sim.js` |
+| G tolerance | `GEE` in `src/sim.js` |
+| Limits on moving rocks and splinters | `LOOSE`, `SHRAP` in `src/sim.js` |
+| Hunter senses, patience and salvo | `FOE` in `src/enemy.js` |
+| Scan range, visual range, scan speed | `RANGE`, `EYE`, `FAST` in `src/main.js` |
+
+`FOE.bold: true` is the current hunter, which never hides. Set it to `false` to bring back an earlier one that goes cold, uses cover and has to build a firing solution.
+
+## Simulated fights
+
+Simple autopilots fly against the real rules, which is how the balance was set. Compare results before and after a change. They are not a guide to how a person will do.
+
+| Command | Answers |
+|---|---|
+| `npm run sim` | How long does each style of flying survive? |
+| `npm run sim:nukes` | What are the odds against one torpedo? |
+| `npm run sim:escape` | Can you slip away after a blast? |
+| `npm run sim:lock` | How quickly does the hunter fire? |
+| `npm run sim:physics` | Do repeated blasts stay stable? |
+| `npm run sim:gforce` | How often does G affect your vision? |
+
+Some take several minutes. You can try a setting without editing the source:
 
 ```sh
-python -m pip install playwright
-python -m playwright install chromium
-python tests/browser_smoke.py
+node tools/sim/nuke-odds.mjs '{"tac":1.2}' '{"tac":2}'
 ```
 
-## Rendering and performance
-
-The detailed spacecraft templates bake 48–101 component parts into 9–12 material groups per craft (plus a dynamic exhaust plume group where applicable). Mesh buffers are reused across mission restarts. Asteroids are rendered in five instanced batches rather than 52 separate meshes. The cockpit uses a tilted instrument panel, physical annunciator LEDs, a canopy flight director, seated recentering, headset menus and internal system sounds. These are implemented optimisations, not measured Quest frame-rate claims.
-
-Optional offline geometry review (does not require WebGL):
+## Headset tests
 
 ```sh
-node tools/export-blueprints.mjs > /tmp/silent-vector-ships.json
-blender -b -t 4 -P tools/render-blueprints.py -- /tmp/silent-vector-ships.json /tmp/silent-vector-previews
-python tools/compose-lineup.py /tmp/silent-vector-previews assets/ship-lineup.jpg
+pip install playwright && playwright install chromium
+npm run build && npm test
+python3 tests/run.py scan     # only tests with "scan" in the name
 ```
 
-## Known limitations / next passes
+They load the built page in an emulated Quest 3, work the controllers and check what happens. Screenshots go to `tests/out/`. Rendering is in software, so they are slow and say nothing about real frame rates.
 
-- GitHub Pages HTML and the tactical fallback are live and verified at the versioned URL. Cloud Chrome could not create a WebGL context. Real Three.js rendering and headset performance still need device testing.
-- Test immersive WebXR controller mapping and comfort on a real Quest. Desktop browser launch also still needs verification.
-- Hunter navigation, emission ranges, pulse propagation and weapons are stylised gameplay abstractions; expand balance and combat feedback after real playtests.
-- Both authored operations and the safe calibration range are simulation-tested; human difficulty tuning, real headset verification and additional mission variety remain future work. HRTF audio is implemented but needs real headset listening tests.
-- All geometry and procedural art are original. No external game or television assets are used.
+Opening the page with `#test` exposes its internals as `G_` in the console.
+
+## Publishing
+
+GitHub Pages serves `index.html` from the `main` branch. Run `npm run build`, commit the result along with the source, and push. The site updates in a minute or two.
+
+## Known limits
+
+- Frame rate on a real Quest has not been measured. Press Y to see it.
+- Enemy behaviour is tuned against autopilots, not people.
+- There is no goal yet beyond getting away, and only one hunter at a time.
+- The view turns to follow you under thrust, which some people will find uncomfortable.
+
+## Built with
+
+[three.js](https://threejs.org) for rendering, [esbuild](https://esbuild.github.io) for bundling, [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) for headset emulation, and the [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) typeface.
