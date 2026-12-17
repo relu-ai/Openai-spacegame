@@ -13,7 +13,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(os.environ.get("SILENT_VECTOR_URL", "http://localhost:8000/#test"))
-    page.wait_for_function("document.querySelector('#loading').textContent.includes('FLIGHT SYSTEMS READY')", timeout=45000)
+    page.wait_for_function("['FLIGHT SYSTEMS READY','TACTICAL MODE'].some(x=>document.querySelector('#loading').textContent.includes(x))", timeout=45000)
     assert page.locator("#viewport canvas").count() == 1
     assert page.locator("#snap-angle option").count() == 2
     assert page.locator("#vr-quality option").count() == 2
@@ -23,9 +23,13 @@ with sync_playwright() as p:
     page.keyboard.up("w")
     assert page.evaluate("SilentVector.telemetry().speed") > 8
     # A conservative desktop draw-call guard; actual headset metrics need a Quest.
-    calls = page.evaluate("SilentVector.renderer.info.render.calls")
-    assert 0 < calls < 120, calls
-    print("Desktop visible draw calls:", calls)
+    if page.evaluate("SilentVector.renderer !== null"):
+        calls = page.evaluate("SilentVector.renderer.info.render.calls")
+        assert 0 < calls < 120, calls
+        print("Desktop visible draw calls:", calls)
+    else:
+        assert page.evaluate("SilentVector.viewState().tactical")
+        print("GPU-independent tactical mode active.")
     page.keyboard.press("q")
     page.wait_for_timeout(250)
     assert page.evaluate("SilentVector.telemetry().radiators")

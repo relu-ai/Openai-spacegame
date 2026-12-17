@@ -6,14 +6,22 @@ import {headsetCommand,seatCalibration,navigationReadout} from './flight-deck.js
 import {createModels} from './models.js';
 import {AudioSystem} from './audio.js';
 import {loadEngine} from './engine.js';
+import {bootTactical} from './tactical.js';
 const $=id=>document.getElementById(id);
-let T;
-try{
+let T,renderer,reason='';
+function showFailure(err){$('loading').textContent='Unable to initialise flight systems: '+err.message;$('play').disabled=true;$('vr').disabled=true;$('vr').textContent='VR UNAVAILABLE';console.error(err);}
+const forceTactical=new URLSearchParams(location.search).get('mode')==='tactical';
+if(forceTactical)reason='Requested desktop tactical view';
+else try{
   T=await loadEngine({onAttempt:(attempt,total)=>{$('loading').textContent='Loading 3D engine… ('+attempt+'/'+total+')';}});
-}catch(err){$('loading').textContent='Unable to load Three.js from either mirror. Check your connection and reload.';$('play').disabled=true;$('vr').disabled=true;$('vr').textContent='VR unavailable';console.error(err);}
-if(T){try{boot(T);}catch(err){$('loading').textContent='Unable to initialise WebGL: '+err.message;$('play').disabled=true;$('vr').disabled=true;$('vr').textContent='VR UNAVAILABLE';console.error(err);}}
-function boot(T){
-  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+}catch(err){reason='Three.js mirrors unavailable';console.warn(err);}
+if(T){
+  try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}
+  catch(err){reason='WebGL context unavailable';console.warn(err);}
+}
+if(renderer){try{boot(T,renderer);}catch(err){showFailure(err);}}
+else {try{bootTactical(reason);}catch(err){showFailure(err);}}
+function boot(T,renderer){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x05080e);
   renderer.outputColorSpace=T.SRGBColorSpace;renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');renderer.xr.setFramebufferScaleFactor(.90);
   $('viewport').appendChild(renderer.domElement);

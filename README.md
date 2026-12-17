@@ -12,7 +12,7 @@ All five designs are original, built from equipment-driven low-poly hulls rather
 
 ## Play
 
-The repository root is a static site at https://relu-ai.github.io/Openai-spacegame/. The Pages entry page returned HTTP 200 in a cloud Chrome browser on 17 December 2026; the prior build stalled at “Loading flight systems”, so gameplay was not verified. The release uses conventional .js module paths and a diagnostic startup loader to improve static-host reliability. If Pages ever needs re-enabling, choose **Deploy from a branch → main → / (root)** in the repository Pages settings.
+The repository root is a static site at https://relu-ai.github.io/Openai-spacegame/. The Pages entry returned HTTP 200 in cloud Chrome on 17 December 2026. The browser also loaded Three.js, but its WebGL context was disabled (reported GL_VENDOR/GL_RENDERER Disabled). The release uses conventional .js paths, a diagnostic loader, and a GPU-independent tactical desktop fallback. The HTML publication is verified; immersive rendering is not yet verified. If Pages ever needs re-enabling, choose **Deploy from a branch → main → / (root)** in the repository Pages settings.
 
 Local desktop development:
 
@@ -20,7 +20,7 @@ Local desktop development:
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr, falling back to unpkg if downloading fails or times out. Internet access to at least one mirror is required; each attempt has a 15-second timeout and an explicit failure message. WebXR requires a secure context (HTTPS or localhost) and an immersive-VR-capable browser. The game starts without package installation or build steps.
+Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr, falling back to unpkg if downloading fails or times out. Internet access to at least one mirror is required for 3D; each attempt has a 15-second timeout. If the download or WebGL context fails, a Canvas 2D tactical sensor display uses the same simulation and desktop controls. You can explicitly select it by appending `?mode=tactical` to the game URL; it is not immersive VR. WebXR requires a secure context (HTTPS or localhost) and an immersive-VR-capable browser. The game starts without package installation or build steps.
 
 ### Controls
 
@@ -86,6 +86,7 @@ All three flights show the active objective, required speed/range, progress, and
 - `src/controls.js` — deterministic Quest/WebXR control mapping, snap turns and neutral re-arming.
 - `src/flight-deck.js` — renderer-independent seated calibration, headset menu commands and navigation readouts.
 - `src/launch.js` and `src/engine.js` — classic-script bootstrap, ES module error reporting, pinned Three.js loading with fallback and timeout.
+- `src/tactical.js` — Canvas 2D desktop fallback using the same mission simulation and sensor-limited contact display.
 - `src/main.js` — Three.js scene, WebXR sessions and control mapping, desktop UI, canvas-texture cockpit instruments and loop.
 - `src/audio.js` — synthesised ship and event feedback using Web Audio, including HRTF spatial cue synthesis where supported, with stereo fallback and headset orientation.
 - `tests/*.test.mjs` — Node's native test runner for simulation, stealth, XR controls and blueprint geometry.
@@ -97,9 +98,9 @@ All three flights show the active objective, required speed/range, progress, and
 node --test tests/*.test.mjs
 ```
 
-54 tests pass: physics, both complete missions and the training flight, startup mirror fallback and timeout, tactical sensing/hunter/decoy behaviour, original blueprint geometry, XR controls, simultaneous failure/extraction precedence, debrief counters and 3D drift forecasting. The conservative scripted pilot (normal flight inputs, real collisions and hunter AI) completes Ash Ledger on five field seeds in ~88.2 s with 100% hull; it also completes the original Black Ice. An additional pilot test drives both missions via the real XRControls gamepad mapping (30° snap yaw, analog triggers/strafe/vertical, no artificial pitch): Black Ice completes in 73.8 s at 93.7% hull; Ash Ledger in 87.2 s at 100% hull. Drift Check also completes via the same simulated gamepad mapping. Static host tests check every local module import and runtime DOM ID; a local HTTP server returned 200 for the entry, stylesheet, fleet preview and all runtime modules, with JavaScript MIME types for every module. These are simulation and static-host-contract results, not human or headset playtests. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
+57 tests pass: physics, both complete missions and the training flight, startup mirror fallback and timeout, 2D tactical scope geometry, tactical sensing/hunter/decoy behaviour, original blueprint geometry, XR controls, simultaneous failure/extraction precedence, debrief counters and 3D drift forecasting. The conservative scripted pilot (normal flight inputs, real collisions and hunter AI) completes Ash Ledger on five field seeds in ~88.2 s with 100% hull; it also completes the original Black Ice. An additional pilot test drives both missions via the real XRControls gamepad mapping (30° snap yaw, analog triggers/strafe/vertical, no artificial pitch): Black Ice completes in 73.8 s at 93.7% hull; Ash Ledger in 87.2 s at 100% hull. Drift Check also completes via the same simulated gamepad mapping. Static host tests check every local module import and runtime DOM ID; a local HTTP server returned 200 for the entry, stylesheet, fleet preview and all runtime modules, with JavaScript MIME types for every module. These are simulation and static-host-contract results, not human or headset playtests. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
 
-The local Playwright browser smoke test could not start because Chromium's executable was missing; rendering and real Quest performance therefore remain unverified. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
+The local Playwright browser smoke test could not start because Chromium's executable was missing. Cloud Chrome reached the public site but had WebGL disabled; therefore 3D rendering and real Quest performance remain unverified. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
 
 ```sh
 python -m pip install playwright
@@ -121,7 +122,7 @@ python tools/compose-lineup.py /tmp/silent-vector-previews assets/ship-lineup.jp
 
 ## Known limitations / next passes
 
-- GitHub Pages HTML is confirmed live; 3D engine initialisation and real browser gameplay need confirmation after the new loader is published.
+- GitHub Pages HTML is confirmed live; cloud Chrome could not create a WebGL context. The GPU-independent tactical fallback is intended for such systems. Real Three.js rendering and headset performance still need device testing.
 - Test immersive WebXR controller mapping and comfort on a real Quest. Desktop browser launch also still needs verification.
 - Hunter navigation, emission ranges, pulse propagation and weapons are stylised gameplay abstractions; expand balance and combat feedback after real playtests.
 - Both authored operations and the safe calibration range are simulation-tested; human difficulty tuning, real headset verification and additional mission variety remain future work. HRTF audio is implemented but needs real headset listening tests.
