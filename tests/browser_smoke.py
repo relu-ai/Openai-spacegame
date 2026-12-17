@@ -26,10 +26,14 @@ with sync_playwright() as p:
     page.keyboard.press("e")
     page.wait_for_timeout(250)
     assert page.evaluate("SilentVector.telemetry().ping") > 0
+    page.keyboard.press("c")
+    page.wait_for_timeout(250)
+    assert page.evaluate("SilentVector.telemetry().decoys") == 1
+    assert page.evaluate("SilentVector.telemetry().activeDecoys") == 1
     page.keyboard.press("Escape")
     assert page.locator("#menu").is_visible()
     page.locator("#play").click()
     assert not page.locator("#menu").is_visible()
     assert not errors, errors
     browser.close()
-    print("Desktop launch, thrust, radiator toggle, scan, pause and resume passed.")
+    print("Desktop launch, thrust, radiator toggle, scan, decoy, pause and resume passed.")
