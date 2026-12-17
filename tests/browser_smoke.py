@@ -38,8 +38,13 @@ with sync_playwright() as p:
     assert page.evaluate("SilentVector.telemetry().activeDecoys") == 1
     page.keyboard.press("Escape")
     assert page.locator("#menu").is_visible()
+    assert page.evaluate("SilentVector.viewState().paused")
+    before = page.evaluate("SilentVector.getWorld().time")
+    page.wait_for_timeout(250)
+    assert page.evaluate("SilentVector.getWorld().time") == before
     page.locator("#play").click()
     assert not page.locator("#menu").is_visible()
+    assert not page.evaluate("SilentVector.viewState().paused")
     # Return to operations, select the freight/optical scenario, and verify
     # world selection, rendered mission labels, progress and result controls.
     page.keyboard.press("Escape")

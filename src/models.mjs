@@ -155,7 +155,14 @@ export function createModels(T){
       const colors=[throttle>.045?0x81cbd8:0x314347,state.radiators?0xe0a768:0x4c6865,state.ping>0?0xcd9a5e:0x71b0aa,state.decoys>0?0x82aeba:0x5b4b41,state.danger>.70?0xe57265:state.danger>.26?0xd6a26a:0x3c625e];
       ledMaterials.forEach((m,i)=>m.color.setHex(colors[i]));
     }
-    return {group:g,canvas,texture,updateStatus};
+    // A readable, seat-fixed flight director under the forward canopy rib.
+    // Only a single small canvas texture is updated with navigation data.
+    const nav=new T.Group();nav.position.set(0,.63,-2.0);g.add(nav);
+    box(nav,1.39,.285,.09,0,0,-.045,panel);
+    const navCanvas=document.createElement('canvas');navCanvas.width=768;navCanvas.height=144;
+    const navTexture=new T.CanvasTexture(navCanvas);navTexture.colorSpace=T.SRGBColorSpace;navTexture.generateMipmaps=false;navTexture.minFilter=T.LinearFilter;
+    const navScreen=new T.Mesh(new T.PlaneGeometry(1.34,.25125),new T.MeshBasicMaterial({map:navTexture,toneMapped:false}));navScreen.position.z=.007;nav.add(navScreen);
+    return {group:g,canvas,texture,navCanvas,navTexture,updateStatus};
   }
   return {vessel,cockpit,setEngine};
 }

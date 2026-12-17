@@ -28,12 +28,28 @@ test('XR mapping preserves analogue thrust, brake and translation on both common
 test('XR face buttons and grip are one-shot edges, never repeated while held',()=>{
  const c=new XRControls();c.read([pad('left'),pad('right')]);
  const first=c.read([pad('left',{primary:true,secondary:true}),pad('right',{primary:true,grip:true,secondary:true})]);
- assert.equal(first.radiators,true);assert.equal(first.ping,true);assert.equal(first.decoy,true);assert.equal(first.restart,true);
+ assert.equal(first.radiators,true);assert.equal(first.ping,true);assert.equal(first.decoy,true);assert.equal(first.menuRight,true);assert.equal(first.menuLeft,true);
  const again=c.read([pad('left',{primary:true,secondary:true}),pad('right',{primary:true,grip:true,secondary:true})]);
- assert.equal(again.radiators,false);assert.equal(again.ping,false);assert.equal(again.decoy,false);assert.equal(again.restart,false);
+ assert.equal(again.radiators,false);assert.equal(again.ping,false);assert.equal(again.decoy,false);assert.equal(again.menuRight,false);assert.equal(again.menuLeft,false);
 });
 test('losing all XR controllers disarms the controls',()=>{
  const c=new XRControls();c.read([pad('right')]);assert.equal(c.read([pad('right',{trigger:1})]).thrust,1);
  assert.deepEqual(c.read([]),neutralInput());
  assert.deepEqual(c.read([pad('right',{trigger:1})]),neutralInput());
+});
+
+test('left grip recentres without spending a decoy; menu and recenter re-arm after reset',()=>{
+ const c=new XRControls();c.read([pad('left'),pad('right')]);
+ const a=c.read([pad('left',{grip:true}),pad('right')]);assert.equal(a.recenter,true);assert.equal(a.decoy,false);
+ assert.equal(c.read([pad('left',{grip:true})]).recenter,false);
+ c.reset();c.read([pad('left',{grip:true,secondary:true})]);
+ const b=c.read([pad('left',{grip:true,secondary:true})]);assert.equal(b.recenter,false);assert.equal(b.menuLeft,false);
+ c.read([pad('left')]);assert.equal(c.read([pad('left',{secondary:true})]).menuLeft,true);
+});
+test('one controller reconnecting with held trigger or grip must re-arm',()=>{
+ const c=new XRControls();c.read([pad('left'),pad('right')]);assert.equal(c.controllerCount,2);
+ c.read([pad('left')]);assert.equal(c.controllerCount,1);
+ const blocked=c.read([pad('left'),pad('right',{trigger:1,grip:true})]);assert.equal(c.controllerCount,2);assert.equal(blocked.thrust,0);assert.equal(blocked.decoy,false);
+ c.read([pad('left'),pad('right',{grip:true})]);
+ const safe=c.read([pad('left'),pad('right',{trigger:.7,grip:true})]);assert.equal(safe.thrust,.7);assert.equal(safe.decoy,false);
 });
