@@ -11,7 +11,7 @@ It is a prototype, built to find out what makes the idea frightening and fun bef
 [Open the model inspector](https://relu-ai.github.io/Openai-spacegame/models.html).
 It is a separate desktop/mobile tool, not a new game mode. It renders the actual
 shared spacecraft and all nine asteroid meshes, including the original rock
-near/far LODs and scan line overlays. Orbit by dragging, zoom with scroll/pinch,
+close/medium/far LODs and scan line overlays. Orbit by dragging, zoom with scroll/pinch,
 or use the fixed camera views. Toggle textured, wireframe, clay and scan surface
 modes, adjust the key light, and preview player drive and hull wear. The rock
 material is boosted for inspection, not for gameplay. Each model has a stable
@@ -26,25 +26,27 @@ camera and interaction code, flight tuning, scanning, AI, torpedoes, G-force,
 sound, and survival/restart loop are retained. The simulation and enemy source
 files are byte-for-byte identical to that commit.
 
-![Four close-up renders of the two actual in-game ship models](docs/ship-art.jpg)
+![Close-up renders of actual spacecraft and asteroid meshes](docs/ship-art.jpg)
 
-- Player: asymmetrical yellow salvage tug with mismatched cargo locker, exposed
-  strapped pressure tank, welded trusses, retrofitted glazed cabin and single aft drive.
-- Hunter: symmetrical slate/ceramic-armored military interceptor with sealed
-  bays, protected radiator banks, sensor hardware and twin aft drives.
-- The original-scale models use real chamfered, flat-shaded triangles
-  (1,256 player and 1,576 enemy), one batched mesh per ship, and a shared
-  generated 256 × 32 nearest-filtered pixel-art surface atlas, with chips,
-  panels, heat-sink fins, warning stripes and emissive-like glass/drive details.
-- Known asteroid faces have a subtle blocky mineral surface. Unknown faces,
-  scan fronts, outlines, heat contacts, detection timing, occlusion and scan
-  information remain governed by the original code.
-- Lighting is render-only: directional key and fill, stepped shading and the
-  existing nuclear-blast flash. No external assets or additional runtime dependencies.
-
-The close-up renders above are for art inspection; the ships remain at their
-original display scale in play. The original camera and zoom limits are not
-changed.
+- Player: compact, windowless salvage tug, with a small square sealed crew pod,
+  a side-mounted corrugated freight container, exposed strapped pressure tank,
+  welded cradle and single aft drive. No detached decorative parts.
+- Hunter: substantially larger, windowless military interceptor with
+  symmetrical ceramic/steel armor, protected radiator banks and four smaller
+  drive bells recessed inside a reinforced aft shielding cage.
+- The tug is 10.6 display units long versus the hunter's 21.9 (48% of its
+  length). The models have 1,804 and 2,188 triangles respectively, in one
+  batched mesh per ship, with a shared generated 256 × 32 nearest-filtered
+  pixel-art atlas. Inspection views fit each model independently; use the
+  length readout to compare sizes.
+- Rocks have overlapping impact craters, chipped facets, broad depressions and
+  neutral grey regolith instead of orange mineral patches. Close-range rock
+  geometry uses 2,000 triangles, medium 500, far 180. All LODs preserve the
+  original 500-cell scan layout and collision/occlusion rules. Heat warning
+  colours remain gameplay feedback, not painted mineral deposits.
+- Lighting and engine/exhaust attachment changes are render-only. The camera,
+  zoom limits, simulated ship positions, control feel, physics and AI are unchanged.
+  No external assets or additional runtime dependencies.
 
 ### Verification for this revision
 
@@ -52,10 +54,10 @@ changed.
 - All six original IWER emulated-Quest tests passed in headless Chromium with
   SwiftShader: flight/braking, scan cooldown, hunter identification timeout,
   passive pulse, lethal blast/rock fragmentation and hunter attack/restart.
-- Original and revised `tools/sim/torpedo-return.mjs` outputs were identical.
+- Simulation and enemy source Git blob hashes remain identical to the original baseline.
 - Desktop WebGL page and both actual meshes were rendered and inspected
   in Chromium. No shader or page errors were observed in the smoke run.
-- Model inspector WebGL browser test: all eleven models, all rock LODs, deep links, camera controls, visual controls and mobile layout passed (`npm run test:models`).
+- Model inspector WebGL browser test: all eleven models, all three rock LODs, deep links, camera controls, visual controls and mobile layout passed (`npm run test:models`).
 - Physical Quest headset feel and frame rate are **not yet verified**. The
   original survival scope and all stated limits below are intentionally retained.
 

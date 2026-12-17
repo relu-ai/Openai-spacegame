@@ -18,13 +18,13 @@
   <nav class="viewbar" aria-label="Camera views"><button data-view="quarter">3/4</button><button data-view="front">Front</button><button data-view="rear">Rear</button><button data-view="side">Side</button><button data-view="top">Top</button><button data-view="bottom">Bottom</button><button id="reset">Reset</button></nav>
 </section>
 <aside class="tools" aria-label="Model controls">
-<div><h2>Asset information</h2><p id="description"></p><dl class="details"><dt>Triangles</dt><dd id="triangles">—</dd><dt>Geometry</dt><dd id="geometry">—</dd><dt>Material</dt><dd id="material">—</dd></dl><button class="share" id="copy">Copy asset link</button><p role="status" id="status"></p></div>
+<div><h2>Asset information</h2><p id="description"></p><dl class="details"><dt>Triangles</dt><dd id="triangles">—</dd><dt>Geometry</dt><dd id="geometry">—</dd><dt>Material</dt><dd id="material">—</dd><dt id="length-label">Length vs hunter</dt><dd id="length">—</dd><dt id="drives-label">Drives</dt><dd id="drives">—</dd></dl><button class="share" id="copy">Copy asset link</button><p role="status" id="status"></p></div>
 <div class="section"><h2>Inspection</h2><div class="control"><label for="view-mode">Display</label><select id="view-mode"><option value="textured">Textured</option><option value="wire">Wireframe</option><option value="clay">Clay</option><option value="scan">Scan surface</option></select></div>
 <div class="control"><label for="auto">Auto rotate</label><input id="auto" type="checkbox"></div>
 <div class="control"><label for="light">Key light</label><input id="light" type="range" min="0.4" max="1.8" step="0.05" value="1"></div>
 <div class="control"><label for="angle">Light angle</label><input id="angle" type="range" min="0" max="360" step="5" value="55"></div>
 <div class="control" id="drive-row"><label for="drive">Drive</label><input id="drive" type="range" min="0" max="1" step=".05" value="0"></div>
 <div class="control" id="damage-row"><label for="damage">Hull damage</label><input id="damage" type="range" min="0" max="1" step=".05" value="0"></div>
-<div class="control" id="lod-row" hidden><label for="lod">Rock detail</label><select id="lod"><option value="near">Near</option><option value="far">Far</option></select></div>
+<div class="control" id="lod-row" hidden><label for="lod">Rock detail</label><select id="lod"><option value="near">Close (2,000)</option><option value="medium">Mid (500)</option><option value="far">Far (180)</option></select></div>
 </div></aside>
 </div></main><script>__JS__</script></body></html>

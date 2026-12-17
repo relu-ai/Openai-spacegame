@@ -5,12 +5,12 @@ import * as T from 'three';
 import { salvageGeometry, patrolGeometry, shipMaterial } from '../src/ship-art.js';
 import { asteroidShapes } from '../src/asteroid-art.js';
 
-function validate(build, limits) {
+function validate(build, limits, drives) {
   const {g,e}=build(), {g:again,e:againEdges}=build();
   const p=g.attributes.position, n=g.attributes.normal, uv=g.attributes.uv;
   assert.deepEqual(p.array,again.attributes.position.array,'models are deterministic');
   assert.equal(p.count%3,0);
-  assert(p.count/3 < 2000,'one low-poly, batched mesh per hull');
+  assert(p.count/3 < 2600,'one low-poly, batched mesh per hull');
   assert.equal(p.count,n.count);
   assert.equal(p.count,uv.count);
   for (const attr of ['position','normal','uv','tint','style'])
@@ -28,11 +28,24 @@ function validate(build, limits) {
   assert(uv.array.every(v=>v>=-1e-6&&v<=1.000001));
   assert(g.attributes.style.array.every(v=>v>=0&&v<=7));
   assert(e.attributes.position.count>0);
+  assert.equal(g.userData.driveCount,drives,'drive cluster count');
+  assert(!g.attributes.style.array.includes(4),'no window material on either spacecraft');
+  // Every part envelope must belong to one continuous assembly. This catches
+  // detached decorative hardware/struts while retaining the merged mesh.
+  const parts=g.userData.partBounds,connected=new Set([0]);
+  const intersects=(a,b)=>a.min.every((x,i)=>x<=b.max[i]+.005 && a.max[i]>=b.min[i]-.005);
+  let changed=true;
+  while(changed){changed=false;for(const i of [...connected])for(let j=0;j<parts.length;j++)
+    if(!connected.has(j)&&intersects(parts[i],parts[j])){connected.add(j);changed=true;}}
+  assert.equal(connected.size,parts.length,'no disconnected part envelopes');
+  const length=max[0]-min[0];
   console.log(build.name+': '+p.count/3+' triangles; '+e.attributes.position.count/2+' outline segments');
   [g,e,again,againEdges].forEach(m=>m.dispose());
+  return length;
 }
-validate(salvageGeometry,[[-7.4,-5,-3.5],[11.3,5,3.5]]);
-validate(patrolGeometry,[[-10.2,-5.3,-5.3],[12.2,5.3,5.3]]);
+const tugLength=validate(salvageGeometry,[[-5.5,-2.4,-1.4],[5.2,3.3,1.3]],1);
+const hunterLength=validate(patrolGeometry,[[-10.2,-5.3,-5.3],[12.2,5.3,5.3]],4);
+assert(tugLength/hunterLength < .5,'player tug is less than half the hunter length');
 const nuke={value:new T.Vector4()};
 const a=shipMaterial(nuke,true),b=shipMaterial(nuke,false);
 assert.equal(a.U.uAtlas.value,b.U.uAtlas.value,'shared atlas');
@@ -51,9 +64,16 @@ for(const [path,sha] of [
 const rocks=asteroidShapes();
 assert.equal(rocks.length,9);
 for(const rock of rocks){
-  assert.equal(rock.g.attributes.position.count/3,500);
+  assert.equal(rock.g.attributes.position.count/3,2000);
+  assert.equal(rock.coarse.attributes.position.count/3,500);
+  const ids=rock.g.attributes.f.array;
+  const counts=new Uint16Array(500);
+  for(const id of ids){assert(id>=0&&id<500&&Number.isInteger(id));counts[id]++;}
+  assert(counts.every(n=>n===12),'four close-shell triangles per original scan cell');
+  const c=rock.L.attributes.c.array;
+  for(let i=0;i<c.length;i+=3)assert(Math.max(c[i],c[i+1],c[i+2])-Math.min(c[i],c[i+1],c[i+2])<.06,'neutral scan flecks');
   assert.equal(rock.far.attributes.position.count/3,180);
   assert.equal(rock.faces.length,500);
   assert(rock.L.attributes.position.count>0);
 }
-console.log('Pixel atlas, bounded geometry, all nine asteroid LODs and gameplay source integrity: passed.');
+console.log('Pixel atlas, scale, attached part envelopes, drive count, all nine cratered asteroid LODs and gameplay source integrity: passed.');

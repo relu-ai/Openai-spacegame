@@ -29,7 +29,7 @@ import {
   fill,
 } from './sim.js';
 import { arrive, hunt } from './enemy.js';
-import { salvageGeometry, patrolGeometry, shipMaterial } from './ship-art.js';
+import { salvageGeometry, patrolGeometry, shipMaterial, TUG_ART } from './ship-art.js';
 import { asteroidShapes, rockSurfaceGLSL } from './asteroid-art.js';
 const TAU = Math.PI * 2,
   V = (a) => new T.Vector3(a[0], a[1], a[2]),
@@ -181,16 +181,21 @@ function Batch(geo, mat, cap, count, order) {
   };
 }
 for (const s of shapes) {
-  const ed = new Float32Array(s.L.getAttribute('position').count);
-  ed.fill(1, 0, s.folds);
-  s.L.setAttribute('edg', new T.BufferAttribute(ed, 1));
-  s.hull = Batch(s.g, solid, 200, 0, 0);
+  for (const [geo, folds] of [[s.L,s.folds],[s.coarseLines,s.coarseFolds]]) {
+    const ed = new Float32Array(geo.getAttribute('position').count);
+    ed.fill(1, 0, folds);
+    geo.setAttribute('edg', new T.BufferAttribute(ed, 1));
+  }
+  // Extra shell detail only for the closest rocks; all 500-cell scan IDs
+  // and the far outline rules remain unchanged.
+  s.hull = Batch(s.coarse, solid, 200, 0, 0);
+  s.closeHull = Batch(s.g, solid, 32, 0, 0);
   s.lod = [
-    [14000, 12],
-    [3600, 50],
-    [520, 60],
-  ].map(([n, cap]) => Batch(s.L, wire, cap, Math.min(s.total, s.folds + 2 * n), 1));
-  s.lod.push(Batch(s.far, solid, 260, 0, 0), Batch(s.rim, outline, 300, 0, 1));
+    Batch(s.L, wire, 32, Math.min(s.total, s.folds + 2 * 14000), 1),
+    Batch(s.coarseLines, wire, 50, Math.min(s.coarseTotal, s.coarseFolds + 2 * 3600), 1),
+    Batch(s.coarseLines, wire, 60, Math.min(s.coarseTotal, s.coarseFolds + 2 * 520), 1),
+    Batch(s.far, solid, 260, 0, 0), Batch(s.rim, outline, 300, 0, 1)
+  ];
 }
 const uPx = { value: 1 };
 function Dots(n, parent) {
@@ -688,6 +693,7 @@ function flush() {
   const s = w.s.p;
   for (const h of shapes) {
     h.hull.start();
+    h.closeHull.start();
     for (const l of h.lod) l.start();
   }
   cam.getWorldPosition(eyeP);
@@ -707,13 +713,15 @@ function flush() {
       m = L3(v);
     if (m > k.r * 2 && dot3(v, f) < m * 0.18 - k.r * 1.3) continue;
     if (D - k.r < EYE) {
-      k.s.hull.add(k, p);
-      k.s.lod[m - k.r < 26 * det ? 0 : m - k.r < 72 * det ? 1 : 2].add(k, p);
+      const detailed = m - k.r < 26 * det;
+      (detailed ? k.s.closeHull : k.s.hull).add(k, p);
+      k.s.lod[detailed ? 0 : m - k.r < 72 * det ? 1 : 2].add(k, p);
     } else k.s.lod[3].add(k, p);
     if (D + k.r > 108) k.s.lod[4].add(k, p);
   }
   for (const h of shapes) {
     h.hull.end();
+    h.closeHull.end();
     for (const l of h.lod) l.end();
   }
   RU.uFront.value = front;
@@ -1448,7 +1456,7 @@ function draw() {
         n = Math.min(1, e.sig * 1.5),
         dd = Math.min(RAD * 0.9, D * zoom),
         nn = lock && clock - lock.at < 0.3 ? lock.n : e.nose,
-        back = mad(o, nn, -9 * Math.max(Math.max(0.0046, dd * 0.0044) * k, 0.22));
+        back = mad(o, nn, -10 * Math.max(Math.max(0.0046, dd * 0.0044) * k, 0.22));
       flare.visible = true;
       flare.position
         .copy(V(unit3(back)))
@@ -1534,7 +1542,7 @@ function draw() {
   A = mul(A, 1 / L3(A));
   const B = cr(nose, A),
     z = 0.0028 * k,
-    tail = mul(nose, -7.1 * z),
+    tail = mul(nose, TUG_ART.tail * z),
     sa = w.over ? 0.35 : 1,
     hl = w.hull ?? 1,
     fk = hl < 0.5 && Math.random() < 0.25 * (1 - hl) ? 0.35 : 1;
@@ -1556,10 +1564,10 @@ function draw() {
       c = hard ? WARN : INK;
     ink.add(tail, mad(tail, nose, -fl), c, 0.95, hard ? 6 : 4);
     for (const [d, m] of [
-      [A, 1.6],
-      [B, 1.6],
-      [A, -1.6],
-      [B, -1.6],
+      [A, TUG_ART.nozzleRadius],
+      [B, TUG_ART.nozzleRadius],
+      [A, -TUG_ART.nozzleRadius],
+      [B, -TUG_ART.nozzleRadius],
     ])
       ink.add(mad(tail, d, m * z), mad(tail, nose, -fl * 0.7), c, 0.5, 1.5);
   }
@@ -1568,7 +1576,7 @@ function draw() {
       [A, 2.5],
       [A, -2.5],
     ])
-      ink.add(mul(nose, 4 * z), mad(mad([0, 0, 0], nose, 12 * z + 0.03 * stop * k), d, m * 3 * z), PALE, 0.8, 2);
+      ink.add(mul(nose, TUG_ART.nose * z), mad(mad([0, 0, 0], nose, TUG_ART.nose * z + 0.03 * stop * k), d, m * 3 * z), PALE, 0.8, 2);
   if (boom) {
     const u = clock - boom.t,
       d = Math.min(u * 0.12, 0.07 + u * 0.03) * boom.k * k,

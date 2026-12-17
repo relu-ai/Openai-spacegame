@@ -6,9 +6,9 @@ import { asteroidShapes, rockSurfaceGLSL } from './asteroid-art.js';
 
 const $=id=>document.getElementById(id);
 const assets=[
- {id:'salvage-tug',name:'Salvage tug',label:'Player',desc:'Cobbled-together industrial survey ship: mismatched cargo pod, exposed pressure vessel and welded truss, single drive.',factory:salvageGeometry,player:true},
- {id:'patrol-interceptor',name:'Patrol interceptor',label:'Hunter',desc:'Armoured military patrol vessel: segmented ceramic outer hull, sealed bays, protected radiator banks and twin drives.',factory:patrolGeometry,player:false},
- ...Array.from({length:9},(_,i)=>({id:'asteroid-'+String(i+1).padStart(2,'0'),name:'Asteroid '+String(i+1).padStart(2,'0'),label:'Procedural rock',index:i,desc:'One of the original deterministic asteroid shapes used by the game. Near and far geometry and scan-line overlays are shared with the flight display.'}))
+ {id:'salvage-tug',name:'Salvage tug',label:'Player',desc:'Compact, windowless salvage tug with a small square crew pod, ribbed shipping container in a welded cradle, exposed tank and single drive.',factory:salvageGeometry,player:true},
+ {id:'patrol-interceptor',name:'Patrol interceptor',label:'Hunter',desc:'Windowless armoured military patrol vessel with protected radiator banks and four smaller drives recessed inside a reinforced exhaust cage.',factory:patrolGeometry,player:false},
+ ...Array.from({length:9},(_,i)=>({id:'asteroid-'+String(i+1).padStart(2,'0'),name:'Asteroid '+String(i+1).padStart(2,'0'),label:'Procedural rock',index:i,desc:'Ancient battered stone with overlapping impact craters and chipped facets. Close, mid-range and far geometry share the original 500-cell scan layout.'}))
 ];
 let ren;
 try{ren=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}
@@ -46,7 +46,7 @@ function dataFor(asset){
  if(!art.has(asset.id)){
   if(asset.index!==undefined){
     rockData??=asteroidShapes();
-    const s=rockData[asset.index];art.set(asset.id,{g:s.g,far:s.far,lines:s.L,rim:s.rim});
+    const s=rockData[asset.index];art.set(asset.id,{g:s.g,coarse:s.coarse,far:s.far,lines:s.L,coarseLines:s.coarseLines,rim:s.rim});
   }else art.set(asset.id,asset.factory());
  }
  return art.get(asset.id);
@@ -61,8 +61,8 @@ function select(asset,force=false){
  if(selected===asset&&!force)return;
  const previous=selected;
  selected=asset;removeModel();
- const d=dataFor(asset),isRock=asset.index!==undefined,variant=isRock&&$('lod').value==='far';
- const g=variant?d.far:d.g;
+ const d=dataFor(asset),isRock=asset.index!==undefined,variant=isRock?$('lod').value:'near';
+ const g=variant==='far'?d.far:variant==='medium'?d.coarse:d.g;
  if(!g.boundingSphere)g.computeBoundingSphere();
  if(!g.attributes.normal)g.computeVertexNormals();
  size=Math.max(.6,g.boundingSphere.radius);
@@ -72,7 +72,7 @@ function select(asset,force=false){
  if(!isRock)object.rotation.x=Math.PI/2;
  object.position.copy(g.boundingSphere.center).applyQuaternion(object.quaternion).negate();
  if(isRock){
-  const lg=new T.BufferGeometry(),source=variant?d.rim:d.lines;
+  const lg=new T.BufferGeometry(),source=variant==='far'?d.rim:variant==='medium'?d.coarseLines:d.lines;
   lg.setAttribute('position',source.attributes.position);
   if(source.attributes.c)lg.setAttribute('color',source.attributes.c);
   wire=new T.LineSegments(lg,new T.LineBasicMaterial({color:0x9db7ee,vertexColors:!!source.attributes.c,transparent:true,opacity:.64,depthWrite:false}));
@@ -84,8 +84,17 @@ function select(asset,force=false){
  $('name').textContent=asset.name;$('id').textContent='ASSET: '+asset.id;
  $('description').textContent=asset.desc;
  $('triangles').textContent=(g.attributes.position.count/3).toLocaleString('en-GB');
- $('geometry').textContent=isRock?(variant?'Far LOD':'Near LOD'):'Batched mesh';
- $('material').textContent=isRock?'Mineral shader':'256×32 atlas';
+ $('geometry').textContent=isRock?({near:'Close LOD',medium:'Mid-range LOD',far:'Far LOD'}[variant]):'Batched mesh';
+ $('material').textContent=isRock?'Grey regolith':'256×32 atlas';
+ $('length-label').hidden=$('length').hidden=isRock;
+ $('drives-label').hidden=$('drives').hidden=isRock;
+ if(!isRock){
+   const length=g.boundingBox.max.x-g.boundingBox.min.x;
+   const hunter=dataFor(assets[1]).g.boundingBox;
+   const ratio=length/(hunter.max.x-hunter.min.x);
+   $('length').textContent=length.toFixed(1)+' u ('+Math.round(ratio*100)+'%)';
+   $('drives').textContent=g.userData.driveCount;
+ }
  $('lod-row').hidden=!isRock;$('drive-row').hidden=!asset.player;$('damage-row').hidden=!asset.player;
  document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===asset.id)));
  if(previous!==asset)view();

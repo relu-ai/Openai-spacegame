@@ -18,8 +18,10 @@ try:
         page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
         page.goto(url+'#salvage-tug')
         page.wait_for_function('window.ART_&&ART_.id==="salvage-tug"')
-        assert page.evaluate('ART_.triangles')==1256
+        assert page.evaluate('ART_.triangles')==1804
         assert page.locator('canvas').count()==1
+        assert '48%' in page.locator('#length').text_content()
+        assert page.locator('#drives').text_content()=='1'
         assert page.locator('[data-id]').count()==11
         old=page.evaluate('ART_.camera')
         page.click('[data-view=rear]')
@@ -36,16 +38,21 @@ try:
         assert page.evaluate('ART_.light')==1.5
         page.click('#reset');assert page.evaluate('ART_.mode')=='textured'
         page.click('[data-id=patrol-interceptor]')
-        assert page.evaluate('ART_.triangles')==1576
+        assert page.evaluate('ART_.triangles')==2188
         assert page.locator('#drive-row').is_hidden()
+        assert '100%' in page.locator('#length').text_content()
+        assert page.locator('#drives').text_content()=='4'
         for i in range(1,10):
             asset=f'asteroid-{i:02}'
             page.click(f'[data-id={asset}]')
             assert page.evaluate('ART_.id')==asset
             page.select_option('#lod','near')
             near=page.evaluate('ART_.triangles')
+            assert near==2000
+            page.select_option('#lod','medium')
+            assert page.evaluate('ART_.triangles')==500
             page.select_option('#lod','far')
-            assert page.evaluate('ART_.triangles')<near
+            assert page.evaluate('ART_.triangles')==180
             page.select_option('#view-mode','scan')
             assert page.evaluate('ART_.wire')
             page.select_option('#view-mode','clay')

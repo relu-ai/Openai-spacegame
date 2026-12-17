@@ -7,10 +7,10 @@ const C = {
   ochre: 0xd29a36, amber: 0xe3af48, orange: 0xb96436, rust: 0x87503a,
   primer: 0x687b80, cream: 0xc4c5b1, tank: 0x899a9e, dark: 0x303b45,
   frame: 0x56636b, steel: 0x9eacb2, armor: 0xaab5b9, slate: 0x677583,
-  white: 0xc1c9cb, black: 0x202b34, red: 0x9f4544, glass: 0x79d9e6,
+  white: 0xc1c9cb, black: 0x202b34, red: 0x9f4544,
   throat: 0x547985, heat: 0xa8ecff
 };
-// Atlas tiles: structural plate, battered plate, radiator, safety stripe, glass,
+// Atlas tiles: structural plate, battered plate, radiator, safety stripe, sealed panel,
 // tank, recessed hardware, and drive throat. Real nearest-filtered 32px textures.
 const TILE = 32, N = 8;
 function surfaceAtlas() {
@@ -37,8 +37,8 @@ function surfaceAtlas() {
     } else if (t===3) {
       v=edge<1?.50:(((x+y)>>2)%2?.96:.20);
     } else if (t===4) {
-      v=edge<2?.14:(y>24?.98:.66+.29*block);
-      if (x===15 || x===16) v=.16;
+      v=edge<2?.28:.68+.22*block;
+      if (x===15 || x===16) v=.46;
     } else if (t===5) {
       v=(x===0 || x===31 || y===0 || y===31)?.55:.82+.15*block;
       if (y===6 || y===25) v=.66;
@@ -61,6 +61,7 @@ const rawColor = c => [(c>>16&255)/255,(c>>8&255)/255,(c&255)/255];
 
 function builder() {
   const parts=[], outlines=[];
+  let drives=0;
   function add(g, color, tile=0, pos=[0,0,0], rot=null, outline=false) {
     if (rot) g.applyQuaternion(rot);
     g.translate(...pos);
@@ -125,6 +126,7 @@ function builder() {
     add(new T.BoxGeometry(r,d.length(),r),c,t,A.add(B).multiplyScalar(.5).toArray(),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));
   }
   function bell(x,y,z,r) {
+    drives++;
     // stepped rings with an inset dark core; no fake engine bloom while cold
     cyl(x+.55,y,z,1.2,r*.77,r*.65,C.steel,6);
     cyl(x-.50,y,z,1.0,r,r*.77,C.dark,2);
@@ -133,7 +135,11 @@ function builder() {
     cyl(x-1.18,y,z,.06,r*.43,r*.43,C.throat,7);
   }
   function finish() {
+    // Diagnostic part envelopes for the mesh connectivity regression test.
+    const bounds=parts.map(p=>{p.computeBoundingBox();return {min:p.boundingBox.min.toArray(),max:p.boundingBox.max.toArray()};});
     const g=mergeGeometries(parts,false);
+    g.userData.partBounds=bounds;
+    g.userData.driveCount=drives;
     for(const p of parts) p.dispose();
     // Map authored dorsal +Y and lateral +Z to the original nose/A/B basis.
     g.rotateX(-Math.PI/2);
@@ -146,60 +152,79 @@ function builder() {
   return {hull,box,cyl,ball,beam,bell,finish};
 }
 
+// Game-model coordinates: +X nose, -X aft. These anchors only position
+// visual exhaust; they are never used by the simulation or hit detection.
+export const TUG_ART = Object.freeze({ tail: -5.43, nozzleRadius: .84, nose: 4.95 });
+
 export function salvageGeometry() {
   const {hull,box,cyl,ball,beam,bell,finish}=builder();
-  // A battered survey tug: standard backbone, mismatched replacement hab,
-  // one cargo locker and an exposed pressure vessel, held by welded struts.
-  hull([[-5.7,1.15,1.42],[7.3,1.05,1.42]],C.frame,6);
-  hull([[3.3,1.40,2.0],[4.7,1.83,2.35],[8.2,1.83,2.35],[10.9,.93,1.48]],C.ochre,1,0,0,true);
-  hull([[5.4,.31,1.97],[8.2,.31,1.89],[9.2,.21,1.49]],C.cream,1,1.70,0);
-  // dark visor set into an armored brow; cyan panels and black mullions
-  for(const k of [-1,1]) {
-    box(7.26,.94,k*2.34,1.8,.76,.22,C.black,0);
-    box(7.27,.94,k*2.49,1.52,.51,.09,C.glass,4);
-    box(7.34,-.87,k*2.20,1.12,.82,.22,C.primer,6);
-    box(6.65,1.33,k*2.20,.65,.22,.19,C.cream,3);
+  // Tiny, windowless industrial tug; the freight box is deliberately larger
+  // than the pressurised crew module. Everything seats on one welded chassis.
+  hull([[-4.55,.52,.74],[-3.8,.72,.88],[3.55,.60,.82],[4.15,.52,.64]],C.dark,6,0,0,true);
+  // A square, sealed crew capsule with modest corner chamfers and a bolted hatch.
+  hull([[2.55,.95,.99],[2.75,1.06,1.08],[4.75,1.06,1.08],[4.95,.91,.93]],C.ochre,1,.10,0,true);
+  box(3.68,1.19,0,1.55,.16,1.76,C.cream,1);
+  box(4.97,.03,0,.17,.88,.91,C.rust,0); // opaque forward access hatch
+  box(5.06,.03,0,.07,.64,.68,C.cream,1);
+  box(5.10,.04,.22,.045,.18,.12,C.steel,6);
+  box(3.05,.32,-1.09,.47,.58,.20,C.frame,6); // sensor cassette, no glazing
+  box(3.05,.32,-1.22,.27,.28,.10,C.black,6);
+  box(3.70,-.83,-1.02,.93,.30,.29,C.dark,2);
+  // Port-side intermodal freight container: flat corrugated steel walls,
+  // reinforced corner posts and two actual end doors with locking bars.
+  const cx=-.34,cy=.02,cz=1.96,L=6.18,H=2.02,W=2.08;
+  const xmin=cx-L/2,xmax=cx+L/2,lo=cz-W/2,hi=cz+W/2;
+  box(cx,cy,cz,L,H,W,C.orange,1);
+  for(let i=0;i<15;i++){
+    const x=xmin+.21+i*(L-.42)/14;
+    box(x,cy,hi+.045,.13,H-.27,.10,C.rust,1);
+    box(x,cy,lo-.045,.13,H-.27,.10,C.rust,1);
+    box(x,cy+H/2+.035,cz,.16,.08,W-.27,C.amber,1);
   }
-  box(10.97,.33,0,.23,.78,2.10,C.black,0);
-  box(11.11,.33,0,.08,.54,1.78,C.glass,4);
-  // port locker, mismatched panels, hazard stripes and raised mounting rails
-  hull([[-4.7,1.68,1.35],[-4.1,1.88,1.53],[2.0,1.88,1.53],[2.6,1.54,1.35]],C.amber,1,.10,2.87,true);
-  for(const x of [-4.05,-.65,1.94]) {
-    box(x,2.03,2.87,.28,.22,2.88,C.dark,6);
-    box(x,.1,4.38,.27,3.30,.17,C.frame,0);
+  for(const y of [cy-H/2,cy+H/2])for(const z of [lo,hi])
+    box(cx,y,z,L+.05,.17,.17,C.dark,0);
+  for(const x of [xmin,xmax])for(const z of [lo,hi]){
+    box(x,cy,z,.22,H+.07,.22,C.dark,0);
+    for(const y of [cy-H/2,cy+H/2])box(x,y,z,.28,.25,.28,C.steel,6);
   }
-  box(-1.15,.78,4.41,3.55,.54,.13,C.ochre,3);
-  box(-2.2,-.65,4.40,2.0,.85,.16,C.orange,1);
-  // starboard propellant vessel, clamps, spare bottle and exposed pipework
-  cyl(-.7,.0,-2.91,4.9,1.39,1.39,C.tank,5);
-  ball(-3.15,0,-2.91,1.04,1.39,1.39,C.tank);
-  ball(1.75,0,-2.91,1.04,1.39,1.39,C.cream);
-  for(const x of [-2.35,1.0]) {
-    cyl(x,0,-2.91,.30,1.48,1.48,C.dark,6);
-    beam([x,-1.2,-.9],[x,-1.2,-4.25],.30,C.orange);
-    beam([x,1.35,-.9],[x,1.35,-4.25],.28,C.frame);
+  for(const side of [-1,1]){
+    const z=cz+side*.49;
+    box(xmin-.065,cy,z,.16,H-.24,.93,C.ochre,1);
+    box(xmin-.15,cy,z,.08,H-.34,.09,C.dark,6);
+    box(xmin-.20,cy-.12,z+.15*side,.09,.11,.32,C.steel,0);
+    for(const y of [cy-.58,cy+.58])box(xmin-.13,y,z+side*.38,.11,.16,.22,C.frame,0);
   }
-  cyl(-1.6,1.48,-2.95,3.6,.43,.43,C.orange,5);
-  ball(-3.4,1.48,-2.95,.45,.43,.43,C.orange);
-  for(const x of [-4.3,2.5]) {
-    beam([x,1.25,-1.05],[x,-1.27,-4.0],.26,C.orange);
-    beam([x,-1.25,-1.05],[x,1.27,-4.0],.24,C.rust);
+  box(.78,cy+.31,hi+.11,1.18,.48,.035,C.cream,1);
+  box(.78,cy+.31,hi+.135,.72,.18,.025,C.frame,3);
+  // A load-bearing cradle visibly joins the container to the central spine.
+  for(const x of [-2.42,1.78]){
+    box(x,-.54,1.25,.37,.40,2.9,C.frame,6);
+    box(x,-1.03,2.05,.50,.19,2.3,C.steel,0);
+    beam([x,-.62,.53],[x,-1.02,2.8],.24,C.frame);
+    beam([x,.40,.52],[x,.85,1.05],.28,C.orange);
+    box(x,.90,1.11,.39,.31,.53,C.steel,0);
   }
-  // exposed aft propulsion frame and central bell
-  hull([[-6.12,1.95,2.03],[-5.5,2.12,2.14],[-3.8,1.65,1.72]],C.dark,6);
-  bell(-5.92,0,0,1.85);
-  for(const k of [-1,1]) {
-    beam([-5.1,1.8,k*1.5],[-2.9,1.1,k*3.8],.32,C.orange);
-    beam([-5.1,-1.65,k*1.5],[-2.9,-1.1,k*3.8],.28,C.orange);
-    box(-4.65,.05,k*2.05,1.9,1.1,1.0,C.frame,6);
-    cyl(-5.52,.05,k*2.1,.42,.5,.5,C.dark,7);
-    box(3.25,-1.35,k*2.0,1.3,.4,1.21,C.primer,2);
+  // Starboard tank sits in two welded saddle mounts; a compact manifold
+  // connects it to the drive and all tubes meet a solid part.
+  cyl(-.78,-.06,-1.48,3.64,.69,.69,C.tank,5);
+  ball(-2.60,-.06,-1.48,.56,.69,.69,C.tank);
+  ball(1.04,-.06,-1.48,.56,.69,.69,C.cream);
+  for(const x of [-2.03,.62]){
+    cyl(x,-.06,-1.48,.25,.76,.76,C.dark,6);
+    box(x,-.45,-.99,.30,.43,1.41,C.frame,0);
+    box(x,.28,-.92,.30,.33,1.27,C.frame,0);
   }
-  // radio spine and small docking hardpoint; intentionally asymmetric
-  box(3.22,2.08,.52,1.1,.38,1.12,C.dark,6);
-  beam([3.2,2.24,.52],[3.2,3.1,.52],.17,C.steel);
-  beam([3.2,3.10,-.15],[3.2,3.10,1.2],.15,C.frame);
-  cyl(2.0,-1.13,.22,.52,.83,.83,C.steel,6);
+  cyl(-.95,.69,-1.47,2.63,.19,.19,C.orange,5);
+  beam([-2.24,.69,-1.47],[-3.52,.41,-.72],.26,C.rust);
+  // Small aft block and one central engine, with a welded thermal collar.
+  hull([[-4.33,1.03,1.04],[-3.92,1.16,1.18],[-2.92,.78,.83]],C.frame,6,0,0,true);
+  bell(-4.23,0,0,.92);
+  for(const side of [-1,1]){
+    box(-3.42,.79,side*.67,1.10,.19,.55,C.steel,2);
+    box(-3.25,-.66,side*.69,1.19,.34,.41,C.dark,6);
+  }
+  box(1.76,.74,0,.75,.33,1.25,C.primer,6);
+  box(1.76,.95,0,.44,.15,.69,C.steel,0);
   return finish();
 }
 
@@ -217,8 +242,7 @@ export function patrolGeometry() {
       box(x,.05,z*2.79,l*.69,.37,.12,C.dark,6);
     }
     box(5.82,.26,z*2.87,1.14,.65,.12,C.red,0);
-    box(8.29,.51,z*1.88,1.22,.55,.15,C.black,0);
-    box(8.29,.51,z*1.98,1.03,.30,.07,C.glass,4);
+    box(8.29,.31,z*1.78,1.12,.48,.28,C.slate,6); // sealed sensor/service blister
     // recessed weapon doors (purely decorative), paired rugged sensor fairings
     hull([[.55,.52,.69],[1.0,.80,.88],[5.3,.80,.88],[5.75,.52,.69]],C.frame,0,2.03,z*1.24);
     box(3.3,2.88,z*1.24,3.4,.11,1.2,C.dark,6);
@@ -228,9 +252,26 @@ export function patrolGeometry() {
     box(-5.04,-.8,z*3.25,4.1,.21,1.34,C.steel,2);
     beam([-7.0,.25,z*2.4],[-6.1,.25,z*4.15],.38,C.armor);
     beam([-3.8,.25,z*2.4],[-4.2,.25,z*4.15],.38,C.armor);
-    bell(-8.72,0,z*1.52,1.27);
   }
-  hull([[-9.3,.91,1.10],[-6.5,1.20,1.22]],C.black,6);
+  // Four smaller bells in a 2 x 2 cluster, recessed inside a chamfered
+  // propulsion armour cage. Open aft: shielding never covers the exhaust.
+  for(const y of [-1,1])for(const z of [-1,1]){
+    bell(-8.72,y*1.01,z*1.12,.83);
+    box(-7.48,y*.99,z*1.12,1.07,1.47,1.53,C.dark,6);
+  }
+  for(const y of [-1,1]){
+    hull([[-10.05,.19,2.15],[-9.43,.25,2.42],[-6.95,.36,2.52]],C.armor,0,y*2.19,0,true);
+    box(-8.38,y*2.46,0,1.74,.18,3.64,C.slate,2);
+    box(-9.30,y*2.43,0,.22,.19,3.96,C.steel,0);
+  }
+  for(const z of [-1,1]){
+    hull([[-10.05,1.90,.20],[-9.43,2.22,.28],[-6.95,2.38,.36]],C.armor,0,0,z*2.39,true);
+    box(-8.48,0,z*2.71,1.96,2.92,.14,C.dark,2);
+    box(-9.32,0,z*2.69,.22,3.12,.18,C.steel,0);
+  }
+  // A recessed cruciform bulkhead divides the four drive bays.
+  box(-8.54,0,0,1.85,.23,4.62,C.dark,6);
+  box(-8.54,0,0,1.85,4.06,.22,C.dark,6);
   box(10.9,.02,0,.95,.70,1.3,C.black,6);
   box(11.47,.04,0,.10,.39,.92,C.slate,6);
   box(6.4,2.17,0,1.35,.65,1.10,C.slate,0);
@@ -277,7 +318,6 @@ export function shipMaterial(nuke, player=false) {
         // Crisp lit edges and subtle rim separation without flattening the silhouette.
         float rim=pow(1.-max(0.,dot(n,normalize(cameraPosition-wp))),3.);
         c+=vTint*rim*.075;
-        if(style==4.) c+=vTint*p*.53;
         if(style==7.&&uPlayer>.5) c+=vec3(.36,.8,1.)*uBurn*p*.84;
         if(uPlayer>.5){c=mix(c,vec3(.74,.13,.07)*(shade*.7+.3),(.50*(1.-uHull))); }
         if(uNuke.w>.004){vec3 q=uNuke.xyz-wp;float d=max(.001,length(q));c+=vec3(1.,.96,.9)*uNuke.w*max(0.,dot(n,q/d))/(1.+d*d*2.2);}
