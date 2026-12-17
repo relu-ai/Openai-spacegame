@@ -1,10 +1,50 @@
-# Silent Vector — visual revision
+# Silent Vector — flight console
 
 A stealth game in space for VR headsets, running in the browser. You fly a small unarmed ship through an asteroid field. Something armed is looking for you.
 
-**Play it:** open [relu-ai.github.io/Openai-spacegame](https://relu-ai.github.io/Openai-spacegame/) in the Quest browser and press **Enter VR**. It also runs on a flat screen for a quick look.
+**Play it:** open [relu-ai.github.io/Openai-spacegame](https://relu-ai.github.io/Openai-spacegame/) in the Quest browser and press **Enter VR**. For flat-screen play, choose **Start Desktop Flight** on the briefing screen.
 
 It is a prototype, built to find out what makes the idea frightening and fun before any move to Unity.
+
+## Industrial flight console — 17 December 2026
+
+The first UI polish pass uses a charcoal, steel and warm amber instrument palette
+with red reserved for warnings. The tactical viewpoint, steering, orbit/zoom,
+survival loop, sound design, original ship/asteroid assets, physics and hunter AI
+remain the same.
+
+- A launch briefing describes the objective and existing desktop/headset controls.
+  The simulation starts when the player enters flight (not while reading).
+  A WebGL-unavailable screen replaces the previous silent blank display.
+- Desktop has two edge-mounted consoles, with the central tactical area left
+  free for existing drag/zoom interaction. The console summarises speed in
+  simulated km/s, actual drive output, thermal signature, hull condition, flight
+  mode and scan cooldown. Signature is an instrument reading, not a promise of
+  invisibility.
+- Sensor/alert messages follow information already available through existing
+  contact rendering, pulse/targeting sounds and collision warnings. They distinguish
+  unidentified heat, identified contacts, emitted/received pulses and danger;
+  there is no added radar or hidden enemy tracking.
+- The same data is presented on a seat-anchored VR instrument panel below the
+  floating map, with a separate transient message board. The spatial panels are
+  not head-locked and do not modify the camera or tracked poses. Canvas texture
+  refresh is capped at roughly 8 Hz; each grip housing is a two-draw-call render
+  model, retaining the original pointing rays and hand-tracking outlines.
+- Amber accents identify the active trajectory, aiming reticle, and control
+  devices; actual asteroid scan colours and passive sensor behaviour are retained.
+
+![Actual desktop launch briefing and flight console in Chromium](docs/flight-ui.jpg)
+
+**UI verification:** `npm run build`, `npm run test:art`, and
+`npm run test:ui` passed (pure telemetry, desktop briefing/start and responsive
+controls/readouts, emulated Quest spatial instruments, live drive feedback and
+scan cooldown). Five original headset regression cases passed in the full
+suite; the wall-clock flight/braking case initially failed during the earlier
+unbatched grip rendering pass, then passed in isolation after batching the
+grips. All six original cases therefore passed across the two runs. The art
+and simulation/AI source blobs are unchanged; the generated model inspector is
+byte-identical to the previous revision. Real Quest performance and readability
+remain to be verified on hardware.
 
 ## Model inspector
 
@@ -48,7 +88,7 @@ files are byte-for-byte identical to that commit.
   zoom limits, simulated ship positions, control feel, physics and AI are unchanged.
   No external assets or additional runtime dependencies.
 
-### Verification for this revision
+### Verification for the spacecraft/asteroid revision
 
 - `npm ci`, `npm run build`, and `npm run test:art` passed.
 - All six original IWER emulated-Quest tests passed in headless Chromium with
@@ -147,6 +187,7 @@ index.html            Built game, served by GitHub Pages. Do not edit by hand
 models.html           Built separate model inspector
 src/
   main.js             Rendering, input, sound, scanning and the frame loop
+  instrument-ui.js    Shared telemetry, spatial panels, grip housings
   ship-art.js         Original batched ship geometry and pixel-art surface atlas
   asteroid-art.js     Shared original asteroid geometry/LOD and mineral shader
   model-viewer.js     Separate model and material inspector
@@ -162,6 +203,7 @@ tests/
   run.py              The headset tests
   art.mjs             Geometry, atlas, and baseline integrity checks
   models.py           Browser tests for all eleven assets and inspector controls
+  ui.mjs / ui.py      Telemetry, desktop launch/responsiveness and spatial UI tests
 ```
 
 `sim.js` and `enemy.js` never touch the screen, so whole fights can run in Node. They are also the parts worth carrying over to another engine.
@@ -223,6 +265,7 @@ node tools/sim/nuke-odds.mjs '{"tac":1.2}' '{"tac":2}'
 ```sh
 pip install playwright && playwright install chromium
 npm run build && npm test
+npm run test:ui              # console and launch/VR presentation regressions
 python3 tests/run.py scan     # only tests with "scan" in the name
 ```
 

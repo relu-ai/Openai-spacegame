@@ -31,6 +31,7 @@ import {
 import { arrive, hunt } from './enemy.js';
 import { salvageGeometry, patrolGeometry, shipMaterial, TUG_ART } from './ship-art.js';
 import { asteroidShapes, rockSurfaceGLSL } from './asteroid-art.js';
+import { createInstrumentUI, createGrip } from './instrument-ui.js';
 const TAU = Math.PI * 2,
   V = (a) => new T.Vector3(a[0], a[1], a[2]),
   fib = (n) =>
@@ -40,14 +41,18 @@ const TAU = Math.PI * 2,
         a = i * 2.39996;
       return [Math.cos(a) * r, y, Math.sin(a) * r];
     });
-const INK = [0.95, 0.95, 0.99],
+const AMBER = [0.96, 0.65, 0.32],
+  INK = [0.95, 0.95, 0.99],
   BLUE = [0.46, 0.47, 0.98],
   PALE = [0.66, 0.68, 1],
   WARN = [1, 0.89, 0.63],
   RED = [1, 0.38, 0.29],
   FOEC = [1, 0.4, 0.68];
 // ---------- scene
-const ren = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const ren = (() => {
+  try { return new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+  catch (e) { document.getElementById('error').hidden = false; throw e; }
+})();
 ren.setClearColor(0x05040b);
 ren.xr.enabled = true;
 ren.xr.setReferenceSpaceType('local');
@@ -484,36 +489,9 @@ function label(t, km, c = '#f2f2fc', h = 0.019) {
   s.position.fromArray(km).multiplyScalar(zoom).applyQuaternion(tank.quaternion).add(SHIP);
   s.visible = s.position.distanceTo(SHIP) < RAD;
 }
-const board = (w, h) => {
-  const e = document.createElement('canvas');
-  e.width = w * 2000;
-  e.height = h * 2000;
-  const x = new T.CanvasTexture(e);
-  x.colorSpace = T.SRGBColorSpace;
-  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: x, transparent: true, depthWrite: false }));
-  m.userData.set = (A) => {
-    const g = e.getContext('2d');
-    g.clearRect(0, 0, e.width, e.height);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let y = e.height / 2 - (A.reduce((n, a) => n + a[1], 0) * 1.35) / 2;
-    for (const [t, z, c] of A) {
-      g.font = z + 'px ' + FONT;
-      g.fillStyle = c;
-      y += (z * 1.35) / 2;
-      g.fillText(t, e.width / 2, y);
-      y += (z * 1.35) / 2;
-    }
-    x.needsUpdate = true;
-  };
-  return m;
-};
-// ---------- floating text
+// ---------- industrial instrument presentation (same seat frame)
 const heatL = new T.PointLight(0xff5a3c, 0, 2, 1.6),
-  msg = board(0.7, 0.16);
-msg.position.set(0, 0.3, -0.8);
-msg.rotation.x = 0.2;
-pit.add(msg);
+  instruments = createInstrumentUI(pit);
 // the pilot's eyes
 const lids = new T.Mesh(
   new T.SphereGeometry(0.3, 24, 16),
@@ -888,8 +866,7 @@ function scan(dt) {
 // ---------- actions
 function say(a = '', b = '', hold = 0) {
   toast = hold ? clock + hold : 0;
-  msg.userData.set(a ? [[a, 64, '#f2f2fc'], ...(b ? [[b, 38, '#9a9dd6']] : [])] : []);
-  document.getElementById('say').textContent = [a, b].filter(Boolean).join('. ');
+  instruments.message(a, b);
 }
 function event(x) {
   const t = w.t,
@@ -1100,6 +1077,7 @@ const hands = [0, 1].map((i) => {
     held: 0,
     live: false,
     btn: [],
+    housing: createGrip(pit),
   };
   c.addEventListener('connected', (e) => {
     o.src = e.data;
@@ -1354,12 +1332,12 @@ function draw() {
   }
   if (!w.over) {
     const A = forecast(14, 0.35);
-    if (burning) path(A, INK, 1, 1.6);
+    if (burning) path(A, AMBER, 1, 1.6);
     else if (v > 0.05) for (let i = 1; i < A.length; i += 2) ink.add(A[i - 1], A[i], PALE, 0.9, 1.3);
     for (let i = 0; i < 16; i++) {
       const a = (RING * 0.2 + i * 0.016) * k,
         f = 1 - i / 16;
-      ink.add(mul(nose, a), mul(nose, a + 0.006 * k), burning ? WARN : PALE, 0.75 * f, 1);
+      ink.add(mul(nose, a), mul(nose, a + 0.006 * k), burning ? AMBER : PALE, 0.75 * f, 1);
     }
   }
   // heat
@@ -1521,7 +1499,7 @@ function draw() {
             ? mul([aimAt[2], 0, -aimAt[0]], 1 / Math.hypot(aimAt[2], aimAt[0]))
             : [1, 0, 0],
       B2 = [A2[1] * aimAt[2] - A2[2] * aimAt[1], A2[2] * aimAt[0] - A2[0] * aimAt[2], A2[0] * aimAt[1] - A2[1] * aimAt[0]],
-      o = danger ? WARN : INK;
+      o = danger ? RED : AMBER;
     for (let i = 0; i < 24; i++) {
       if (i % 6 === 5) continue;
       const g = ((i + 0.5) / 24) * TAU,
@@ -1678,9 +1656,9 @@ function draw() {
   // hands
   const W3 = (p) => pit.localToWorld(vt.copy(p)).toArray();
   for (const o of hands) {
+    o.housing.update(o);
     if (!o.live) continue;
-    const on = o.mode ? 1 : 0.6,
-      c = o.mode === 'view' ? PALE : INK;
+    const on = o.mode ? 1 : 0.6;
     if (o.src.hand) {
       const j = o.h.joints;
       for (const f of ['thumb', 'index-finger', 'middle-finger', 'ring-finger', 'pinky-finger']) {
@@ -1696,27 +1674,13 @@ function draw() {
         for (let i = 1; i < J.length; i++) hud.add(J[i - 1].position.toArray(), J[i].position.toArray(), PALE, on * 0.8, 4);
       }
     } else {
-      const r = (x, y, q) => W3(new T.Vector3(x, y, q).applyQuaternion(o.q).add(o.p)),
-        P = [
-          [-0.018, -0.02, 0.04],
-          [0.018, -0.02, 0.04],
-          [0.018, 0.02, 0.04],
-          [-0.018, 0.02, 0.04],
-        ],
-        a = P.map((p) => r(...p)),
-        b = P.map(([x, y]) => r(x * 0.7, y * 0.7, -0.06));
-      for (let i = 0; i < 4; i++) {
-        hud.add(a[i], a[(i + 1) % 4], c, on, 1.5);
-        hud.add(b[i], b[(i + 1) % 4], c, on, 1.5);
-        hud.add(a[i], b[i], c, on, 1.5);
-      }
       if (!o.mode) {
         const d = o.right && neutral ? handDir : o.dir;
         for (let i = 0; i < (o.right ? 10 : 1); i++)
           hud.add(
             W3(o.from.clone().addScaledVector(d, o.right ? i * 0.06 : 0)),
             W3(o.from.clone().addScaledVector(d, o.right ? i * 0.06 + 0.045 : 0.2)),
-            o.right ? INK : BLUE,
+            o.right ? AMBER : BLUE,
             o.right ? 0.85 * (1 - i / 11) : 0.25,
             o.right ? 1.8 : 1,
           );
@@ -2196,6 +2160,7 @@ function frame(now) {
   if (w.over && clock - downAt > 3.2) carry();
   const dt = Math.min(0.05, (now - prev) / 1000 || 0);
   prev = now;
+  if (!run) { ren.render(scene, cam); return; }
   clock += dt;
   const xr = ren.xr.isPresenting;
   const lay = xr && ren.xr.getBaseLayer();
@@ -2280,6 +2245,23 @@ function frame(now) {
     say(Math.round(1000 / fms) + ' fps', 'Detail ' + Math.round(det * 100) + '%');
   }
   draw();
+  // Read only signals the pilot could already see/hear. No enemy truth or
+  // occluded torpedo positions appear in the console.
+  const awake = !w.over && !(w.out > 0),
+    torpedoVisible = awake && w.t.state === 'live' && !w.blind;
+  instruments.update(clock, xr, {
+    velocity: L3(w.s.v) * KM,
+    drive: w.over ? 0 : L3(w.s.a) / K.sa,
+    signature: w.s.sig ?? 0,
+    hull: w.hull ?? 1,
+    braking: !w.over && stop > .04 && L3(w.s.v) > .01,
+    mode: mix, scanElapsed: clock - sentPulse, active: w.lidar,
+    destroyed: !!w.over, blackout: w.out > 0,
+    torpedo: torpedoVisible, armed: torpedoVisible && w.t.armed !== undefined,
+    collision: awake && !!danger, painted: awake && !!w.spot?.paint,
+    confirmed: awake && foeM.m.visible, heatContact: awake && flare.visible,
+    heardPulse: awake && clock - pulseAt < 2.5,
+  });
   hear();
   ren.render(scene, cam);
 }
@@ -2290,6 +2272,7 @@ addEventListener('visibilitychange', () => {
   if (au) document.hidden ? au.c.suspend() : au.c.resume();
 });
 addEventListener('keydown', (e) => {
+  if (!run) return;
   sound();
   const k = e.key.toLowerCase();
   if (k === 't') torpedo();
@@ -2392,7 +2375,18 @@ function size() {
 addEventListener('resize', size);
 size();
 const btn = document.getElementById('vr'),
-  note = document.getElementById('note');
+  note = document.getElementById('note'),
+  desktop = document.getElementById('start');
+function startFlight() {
+  if (!w || run) return;
+  run = true;
+  document.body.classList.add('playing');
+  sound();
+}
+desktop.onclick = () => {
+  startFlight();
+  say('Flight console online', 'Drag the ship to fly. G sends a scan.', 3);
+};
 (async () => {
   const ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   btn.hidden = !ok;
@@ -2410,16 +2404,20 @@ btn.onclick = async () => {
     ren.xr.setFoveation(0);
     s.addEventListener('end', () => {
       document.body.classList.remove('xr');
+      for (const h of hands) h.live = false;
       pit.position.set(0, 0, 0);
       pit.rotation.set(0, 0, 0);
+      say('Desktop flight', 'Drag ship to fly. G sends a scan.', 3);
       setTimeout(size, 50);
     });
+    await ren.xr.setSession(s);
     document.body.classList.add('xr');
+    startFlight();
     flown = false;
     say('Squeeze the right trigger to fly', 'X sends a scan. It can hear you');
-    await ren.xr.setSession(s);
   } catch (e) {
     note.hidden = false;
+    note.classList.add('problem');
     note.textContent = 'VR did not start: ' + e.message;
   }
 };
@@ -2436,12 +2434,15 @@ async function begin() {
   w.t.state = 'gone';
   w.loop = false;
   w.foeAt = w.time + 30;
-  run = true;
+  // Briefing is UI-only. Begin the original survival loop on flight entry,
+  // so no hunter time or scan cooldown elapses while reading the controls.
   nose = [0, 0, -1];
   vt.set(0.3, 0.1, -1);
   steer(vt);
   nose = [...aimAt];
-  say('Drag from the ship to fly', 'Drag space to turn, pinch or scroll to zoom');
+  draw();
+  document.body.classList.add('ready');
+  desktop.disabled = btn.disabled = false;
   ren.setAnimationLoop(frame);
 }
 begin();
@@ -2450,6 +2451,8 @@ if (location.hash === '#test')
     get au() {
       return au;
     },
+    instruments: () => instruments.state(),
+    get running() { return run; },
     level() {
       const d = new Float32Array(2048);
       au.an.getFloatTimeDomainData(d);

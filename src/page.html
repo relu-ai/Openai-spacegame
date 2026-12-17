@@ -1,6 +1,95 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Torpedo evasion VR</title>
-<style>@font-face{font-family:"Share Tech Mono";src:url(data:font/woff2;base64,__FONT__) format("woff2")}
-html,body{margin:0;height:100%;background:#05040b;color:#f2f2fc;font:14px/1.4 "Share Tech Mono",ui-monospace,monospace;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}canvas{display:block;touch-action:none}
-#bar{position:fixed;left:0;right:0;top:14px;display:flex;justify-content:center;pointer-events:none}#vr{pointer-events:auto;min-height:48px;padding:0 26px;font:inherit;font-size:16px;color:#f2f2fc;background:#05040bcc;border:1px solid #7072f5;border-radius:4px;cursor:pointer}#vr:focus-visible{outline:2px solid #f2f2fc}#note{margin:6px 16px;color:#9a9dd6;text-align:center}[hidden]{display:none!important}.xr #bar{display:none}#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style></head>
-<body><div id="bar"><button id="vr" hidden>Enter VR</button><p id="note" hidden></p></div><div id="say" role="status"></div><script>__JS__</script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Silent Vector — Flight Console</title>
+<style>
+@font-face{font-family:"Share Tech Mono";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:swap}
+:root{--bg:#07090c;--panel:#10151a;--edge:#495057;--amber:#efaa58;--amber-low:#9b6938;--steel:#a7b0b5;--ink:#f1e7d8;--muted:#929b9d;--red:#ff695b;--dim:#273034;font:15px/1.4 "Share Tech Mono",ui-monospace,monospace;color:var(--ink);color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+body>canvas{position:absolute;inset:0;display:block;touch-action:none}
+button,a{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--amber);outline-offset:4px}
+button[hidden],p[hidden],div[hidden],section[hidden]{display:none!important}
+#console{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;padding:max(15px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));gap:12px}
+#bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;white-space:nowrap}
+.brand-mark{width:30px;height:30px;border:1px solid var(--amber-low);position:relative;display:grid;place-items:center;transform:rotate(45deg);margin:0 5px}
+.brand-mark:before{content:"";width:13px;height:13px;border:2px solid var(--amber);border-top:0;border-right:0}
+.brand-word{font-size:20px;line-height:1.05;letter-spacing:.12em;color:var(--ink)}.brand-sub{font-size:11px;color:var(--amber);letter-spacing:.16em;margin-top:4px}
+#actions{display:flex;gap:8px;align-items:center;pointer-events:auto}body:not(.playing) #actions a{display:none}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 15px;border:1px solid #88663f;border-radius:2px;background:#13191de8;color:var(--amber);text-decoration:none;white-space:nowrap}
+.button:hover{background:#29261f;border-color:var(--amber)}.primary{background:var(--amber);color:#1b1510;border:1px solid #f8c078;font-weight:bold}.primary:hover{background:#ffc780;color:#1b1510}
+.button svg{width:18px;height:18px}
+#note{margin:0;align-self:flex-end;font-size:12px;color:var(--steel);background:#0d1118dc;padding:5px 10px;max-width:360px;text-align:right}
+#launch{position:absolute;inset:0;display:grid;place-items:center;padding:72px 16px 26px;pointer-events:auto;background:radial-gradient(ellipse at center,#0b0e12b0 0%,#07090cda 60%,#07090cf5 100%)}
+.launch-panel{position:relative;width:min(530px,100%);max-height:100%;overflow:auto;padding:30px 30px 24px;border:1px solid #485057;background:linear-gradient(135deg,#1b2025,#10151a 66%);box-shadow:0 22px 80px #0009;border-top:3px solid var(--amber)}
+.launch-panel:before,.launch-panel:after{content:"";width:7px;height:7px;position:absolute;top:12px;background:#637079;border:1px solid #161d22}.launch-panel:before{left:12px}.launch-panel:after{right:12px}
+.kicker{font-size:12px;letter-spacing:.18em;color:var(--amber);margin:0 0 12px}
+h1{font-size:clamp(35px,7vw,58px);line-height:1;letter-spacing:.055em;margin:0;color:var(--ink);font-weight:400}
+.mission{font-size:17px;color:#d8d7cf;line-height:1.55;margin:18px 0 22px;max-width:40ch}
+.instructions{border-top:1px solid #485057;border-bottom:1px solid #485057;padding:14px 0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.instruction-title{color:var(--amber);font-size:12px;letter-spacing:.12em;margin-bottom:7px}
+.instruction{font-size:13px;color:#c1c9cc;line-height:1.55}.instruction strong{color:var(--ink);font-weight:400}
+.launch-actions{display:flex;gap:10px;margin-top:22px;align-items:center}.launch-actions .button{flex:1;min-height:48px;letter-spacing:.07em}
+.launch-foot{font-size:12px;color:var(--muted);margin:12px 0 0}
+body:not(.ready) #start{opacity:.5;cursor:wait}body.playing #note:not(.problem){display:none}body.playing #launch{display:none}body:not(.playing) #instruments{display:none}
+#instruments{margin-top:auto;display:grid;grid-template-columns:minmax(0,330px) minmax(0,300px);justify-content:space-between;align-items:end;gap:12px}
+.instrument{background:linear-gradient(140deg,#141a1fee,#0d1115ed);border:1px solid #485057;box-shadow:0 5px 26px #0005;position:relative;overflow:hidden;min-width:0}
+.instrument:before{position:absolute;top:0;left:0;width:55px;height:2px;background:var(--amber);content:""}
+.instrument-head{display:flex;align-items:center;justify-content:space-between;padding:9px 12px 7px;border-bottom:1px solid #30393f;gap:8px}
+.instrument-head span:first-child{color:var(--steel);font-size:11px;letter-spacing:.12em}
+.instrument-head span:last-child{font-size:12px;color:var(--amber)}
+.flight-body{padding:10px 12px 12px}
+.speed-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.big-number{font-size:30px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.units{color:var(--muted);font-size:12px}
+.metric{display:grid;grid-template-columns:76px minmax(40px,1fr) 36px;gap:8px;align-items:center;margin-top:7px;font-size:11px;color:var(--steel)}
+.metric-value{text-align:right;color:var(--ink);font-size:12px}
+.meter{height:8px;position:relative;background:repeating-linear-gradient(90deg,#30393f 0,#30393f 7px,transparent 7px,transparent 9px);overflow:hidden}
+.meter span{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--amber) 0,var(--amber) 7px,transparent 7px,transparent 9px);transition:width .12s linear}
+.meter.hot span{background:repeating-linear-gradient(90deg,var(--red) 0,var(--red) 7px,transparent 7px,transparent 9px)}
+.sensor-body{padding:11px 12px 12px}
+#alert-state{font-size:17px;color:var(--amber);line-height:1.15;letter-spacing:.035em;display:flex;align-items:center;gap:8px}
+#alert-state:before{content:"";width:7px;height:7px;background:currentColor;transform:rotate(45deg);flex:none}
+#alert-detail{font-size:12px;line-height:1.2;color:#aab4b7;min-height:28px;padding-top:5px}
+#sensor[data-severity="danger"] #alert-state{color:var(--red)}#sensor[data-severity="danger"]{border-color:#a95849}#sensor[data-severity="danger"]:before{background:var(--red)}
+.scanline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--steel);margin:6px 0}
+#scan-state{color:var(--amber)}
+#help{grid-column:1/-1;justify-self:center;font-size:12px;letter-spacing:.015em;color:#9aa3a8;background:#090d11da;border-top:1px solid #30393f;padding:5px 12px;text-align:center}
+#help kbd{color:var(--amber);font:inherit}
+#toast{position:absolute;top:86px;left:50%;transform:translateX(-50%);background:#11171dee;border:1px solid #485057;border-left:3px solid var(--amber);max-width:calc(100vw - 32px);padding:10px 16px;text-align:center;color:var(--ink)}
+#toast-desc{font-size:12px;color:var(--steel)}.xr #console{display:none}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#error{position:absolute;inset:0;display:grid;place-items:center;padding:24px;z-index:5;background:#080b0f}.error-panel{max-width:440px;border:1px solid var(--edge);border-top:3px solid var(--amber);background:var(--panel);padding:24px}.error-panel h2{color:var(--amber);margin:0 0 14px}.error-panel p{color:var(--steel)}
+@media(max-width:620px){#console{padding:10px;gap:7px}.brand-mark{width:23px;height:23px;margin:0 3px}.brand-mark:before{width:10px;height:10px}.brand-word{font-size:15px;letter-spacing:.08em}.brand-sub{font-size:9px}.button{padding:0 10px;min-height:40px;font-size:12px}#actions a{display:none}#note{font-size:11px;max-width:230px}#launch{padding-top:65px}.launch-panel{padding:24px 20px 20px}.mission{font-size:15px;margin:15px 0}.instructions{gap:10px}.instruction{font-size:12px}.launch-actions .button{min-height:46px}#instruments{grid-template-columns:1fr 1fr;gap:6px}.instrument-head{padding:6px 7px;gap:3px}.instrument-head span:first-child{font-size:10px;letter-spacing:.03em}.instrument-head span:last-child{font-size:11px}.flight-body,.sensor-body{padding:7px}.big-number{font-size:24px}.units{font-size:10px}.metric{grid-template-columns:54px minmax(12px,1fr) 28px;gap:4px;font-size:10px;margin-top:5px}.metric-value{font-size:10px}.meter{height:6px}#alert-state{font-size:13px}#alert-detail{font-size:10px;min-height:27px}.scanline{font-size:10px}#help{font-size:10px;padding:4px 5px}#toast{top:59px}}
+@media(max-height:540px){#console{padding:8px}#help{display:none}#note{display:none}#instruments{grid-template-columns:minmax(0,270px) minmax(0,240px)}.metric{margin-top:4px}.flight-body,.sensor-body{padding:6px 9px}.instrument-head{padding:4px 9px}.speed-line{margin:3px 0}.big-number{font-size:22px}.launch-panel{padding:16px 24px}.mission{margin:8px 0;font-size:14px}.launch-actions{margin-top:12px}.launch-foot{margin-top:7px}.instructions{padding:9px 0}#launch{padding:56px 12px 12px}}
+@media(prefers-reduced-motion:reduce){.meter span{transition:none}}
+</style></head>
+<body>
+<main id="launch" aria-label="Silent Vector flight briefing">
+  <section class="launch-panel">
+    <p class="kicker">FLIGHT BRIEFING</p><h1>SILENT VECTOR</h1>
+    <p class="mission">An unarmed salvage tug. A hunter in the asteroid field. Stay cold, use cover and survive.</p>
+    <div class="instructions">
+      <div><div class="instruction-title">DESKTOP</div><div class="instruction"><strong>Drag ship</strong> &nbsp;Thrust / steer<br><strong>Drag space</strong> &nbsp;Turn view<br><strong>Scroll / pinch</strong> &nbsp;Zoom<br><strong>G</strong> Scan &nbsp; <strong>Space</strong> Brake</div></div>
+      <div><div class="instruction-title">VR CONTROLLERS</div><div class="instruction"><strong>Right trigger</strong> &nbsp;Thrust<br><strong>Left trigger</strong> &nbsp;Brake<br><strong>X</strong> &nbsp;Scan pulse<br><strong>Both grips</strong> &nbsp;Turn / zoom</div></div>
+    </div>
+    <div class="launch-actions"><button type="button" class="button primary" id="start" disabled>START DESKTOP FLIGHT</button><a class="button" href="models.html">MODELS</a></div>
+    <p class="launch-foot">Enter VR using the button above on a compatible headset.</p>
+  </section>
+</main>
+<div id="console">
+  <header id="bar"><div class="brand"><div class="brand-mark" aria-hidden="true"></div><div><div class="brand-word">SILENT VECTOR</div><div class="brand-sub">FLIGHT CONSOLE</div></div></div><div id="actions"><a href="models.html" class="button">MODELS</a><button type="button" id="vr" class="button primary" hidden disabled>ENTER VR</button></div></header>
+  <p id="note" hidden></p>
+  <div id="toast" hidden><div id="toast-title"></div><div id="toast-desc"></div></div>
+  <div id="instruments" aria-label="Flight telemetry">
+    <section class="instrument" aria-label="Flight systems"><div class="instrument-head"><span>FLIGHT SYSTEMS</span><span id="flight-mode">MIXED</span></div>
+      <div class="flight-body"><div class="speed-line"><div><span class="big-number" id="velocity">0.00</span> <span class="units">KM/S</span></div><span class="units" id="motion">DRIFT</span></div>
+        <div class="metric"><span>DRIVE</span><div class="meter" id="drive-meter"><span></span></div><span class="metric-value" id="drive">0%</span></div>
+        <div class="metric"><span>THERMAL</span><div class="meter" id="thermal-meter"><span></span></div><span class="metric-value" id="thermal">0%</span></div>
+        <div class="metric"><span>HULL</span><div class="meter" id="hull-meter"><span></span></div><span class="metric-value" id="hull">100%</span></div>
+      </div></section>
+    <section class="instrument" id="sensor" aria-label="Sensor and warning console"><div class="instrument-head"><span>SENSOR ARRAY</span><span>PASSIVE</span></div>
+      <div class="sensor-body"><div id="alert-state">LISTENING</div><div id="alert-detail">No confirmed warning</div><div class="scanline"><span>ACTIVE PULSE</span><span id="scan-state">READY</span></div><div class="meter" id="scan-meter"><span></span></div></div></section>
+    <div id="help"><kbd>DRAG SHIP</kbd> Thrust &nbsp;·&nbsp; <kbd>DRAG SPACE</kbd> View &nbsp;·&nbsp; <kbd>G</kbd> Scan &nbsp;·&nbsp; <kbd>SPACE</kbd> Brake &nbsp;·&nbsp; <kbd>F</kbd> Flight mode</div>
+  </div>
+</div>
+<div id="error" hidden><div class="error-panel"><h2>DISPLAY OFFLINE</h2><p>This browser could not initialise WebGL. Open Silent Vector in a WebGL-capable browser or your Quest headset.</p><a class="button" href="models.html">MODEL INSPECTOR</a></div></div>
+<div id="say" role="status" aria-live="polite"></div><script>__JS__</script></body></html>

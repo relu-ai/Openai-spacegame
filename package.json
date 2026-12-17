@@ -15,7 +15,8 @@
     "sim:gforce": "node tools/sim/g-force.mjs",
     "test": "python3 tests/run.py",
     "test:art": "node tests/art.mjs",
-    "test:models": "python3 tests/models.py"
+    "test:models": "python3 tests/models.py",
+    "test:ui": "node tests/ui.mjs && python3 tests/ui.py"
   },
   "dependencies": {
     "@fontsource/share-tech-mono": "^5.3.1",
