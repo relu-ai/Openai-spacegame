@@ -9,7 +9,7 @@
   const watchdog=setTimeout(()=>{
     if(status.textContent==='Loading flight modules…')fail('Flight modules did not load. Refresh, or check the static server and JavaScript MIME types.');
   },15000);
-  import('./main.js').catch(error=>{
+  import('./main.js?v=0.6.1').catch(error=>{
     fail('Flight modules could not load: '+(error?.message??'unknown error')+'. Refresh to retry.');
     console.error(error);
   }).finally(()=>clearTimeout(watchdog));

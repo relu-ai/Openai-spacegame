@@ -9,12 +9,12 @@ test('Pages entry point and all local module imports resolve beneath a project s
  const html=await readFile(file('index.html'),'utf8');
  assert.ok((await stat(file('.nojekyll'))).isFile());assert.equal(JSON.parse(await readFile(file('package.json'),'utf8')).type,'module');
  const local=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]);
- assert.ok(local.includes('./src/launch.js'));assert.ok(local.includes('./style.css'));
+ assert.ok(local.some(p=>p.startsWith('./src/launch.js')));assert.ok(local.includes('./style.css'));
  const checked=new Set();
  async function visit(path,parent=virtualRoot){
   const url=new URL(path,parent);
   assert.ok(url.href.startsWith(virtualRoot.href),'non-project URL: '+path);
-  const rel=url.href.slice(virtualRoot.href.length);
+  const rel=url.pathname.slice(virtualRoot.pathname.length);
   if(checked.has(rel))return;checked.add(rel);
   assert.ok((await stat(file(rel))).isFile());
   if(!rel.endsWith('.js'))return;
