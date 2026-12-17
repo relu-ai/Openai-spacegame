@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b11"><meta name="description" content="Silent Vector: a WebXR space-stealth reconnaissance operation."><title>Silent Vector</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<main id="viewport" aria-label="Silent Vector game"></main>
+<div id="hud" hidden>
+  <div class="top"><div><b>SILENT VECTOR</b><span id="mission">RECON / RELAY</span></div><div id="alert" class="alert">LISTENING</div></div>
+  <div id="bearing" aria-label="Objective direction"><span id="bearing-arrow">▲</span> <span id="range">740 m</span></div>
+  <div id="telemetry">
+    <div class="readout"><label>SPEED</label><b id="speed">0</b><small>m/s</small></div>
+    <div class="readout"><label>HEAT</label><b id="heat">12%</b><meter id="heat-meter" min="0" max="100" value="12"></meter></div>
+    <div class="readout"><label>SIGNATURE</label><b id="signature">9%</b><meter id="signature-meter" min="0" max="100" value="9"></meter></div>
+    <div class="readout"><label>HULL</label><b id="hull">100%</b><meter id="hull-meter" min="0" max="100" value="100"></meter></div>
+  </div>
+  <div class="bottom"><div id="prompt"></div><div id="systems"></div></div>
+  <button id="pause" class="bare">PAUSE / HELP</button>
+</div>
+<section id="menu" class="overlay">
+  <div class="panel">
+    <p class="kicker">OPERATION 01 / BLACK ICE</p>
+    <h1>SILENT<br>VECTOR<span>.</span></h1>
+    <p class="lead">A cold ship is a quiet ship.</p>
+    <p>Intercept a covert relay in a debris belt. Recover its intelligence and reach extraction without becoming a target.</p>
+    <div class="missionline"><span>01</span><div>Close on the relay. Slow to collect data.</div></div>
+    <div class="missionline"><span>02</span><div>Run cold and use asteroids to break sensor contact.</div></div>
+    <div class="missionline"><span>03</span><div>Escape with the intelligence intact.</div></div>
+    <div class="actions"><button id="play">BEGIN DESKTOP MISSION</button><button id="vr" class="secondary" disabled>CHECKING VR...</button></div>
+    <details><summary>Flight controls</summary><div class="controlgrid"><div><b>DESKTOP</b><p>W/S thrust &amp; reverse · A/D strafe<br>R/F vertical · Space brake<br>Arrow keys steer · Mouse drag look<br>Q radiators · E active scan · Esc pause</p></div><div><b>QUEST</b><p>Right trigger thrust · Left trigger brake<br>Left stick strafe &amp; vertical<br>Right stick snap yaw · Right A scan<br>Left X radiators · B/Y restart after mission</p></div></div></details>
+    <p id="loading" class="foot">Loading flight systems…</p>
+  </div>
+</section>
+<section id="result" class="overlay" hidden><div class="panel"><p class="kicker" id="result-kicker">MISSION COMPLETE</p><h1 id="result-title">EXTRACTED.</h1><p id="result-copy"></p><button id="restart">FLY AGAIN</button><button id="exit-vr" class="secondary" hidden>EXIT VR</button></div></section>
+<script type="module" src="./src/main.mjs"></script>
+</body></html>
