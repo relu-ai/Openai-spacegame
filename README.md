@@ -1,10 +1,52 @@
-# Vrspacegame
+# Silent Vector — visual revision
 
 A stealth game in space for VR headsets, running in the browser. You fly a small unarmed ship through an asteroid field. Something armed is looking for you.
 
-**Play it:** open [relu-ai.github.io/Vrspacegame](https://relu-ai.github.io/Vrspacegame/) in the Quest browser and press **Enter VR**. It also runs on a flat screen for a quick look.
+**Play it:** open [relu-ai.github.io/Openai-spacegame](https://relu-ai.github.io/Openai-spacegame/) in the Quest browser and press **Enter VR**. It also runs on a flat screen for a quick look.
 
 It is a prototype, built to find out what makes the idea frightening and fun before any move to Unity.
+
+## Visual revision — 17 December 2026
+
+This branch restores the original play-tested game from source commit
+`c6da9649641956886b3dff6bab077144d46f73fc` (read-only source repository),
+rather than replacing its gameplay. The original floating third-person display,
+camera and interaction code, flight tuning, scanning, AI, torpedoes, G-force,
+sound, and survival/restart loop are retained. The simulation and enemy source
+files are byte-for-byte identical to that commit.
+
+![Four close-up renders of the two actual in-game ship models](docs/ship-art.jpg)
+
+- Player: asymmetrical yellow salvage tug with mismatched cargo locker, exposed
+  strapped pressure tank, welded trusses, retrofitted glazed cabin and single aft drive.
+- Hunter: symmetrical slate/ceramic-armored military interceptor with sealed
+  bays, protected radiator banks, sensor hardware and twin aft drives.
+- The original-scale models use real chamfered, flat-shaded triangles
+  (1,256 player and 1,576 enemy), one batched mesh per ship, and a shared
+  generated 256 × 32 nearest-filtered pixel-art surface atlas, with chips,
+  panels, heat-sink fins, warning stripes and emissive-like glass/drive details.
+- Known asteroid faces have a subtle blocky mineral surface. Unknown faces,
+  scan fronts, outlines, heat contacts, detection timing, occlusion and scan
+  information remain governed by the original code.
+- Lighting is render-only: directional key and fill, stepped shading and the
+  existing nuclear-blast flash. No external assets or additional runtime dependencies.
+
+The close-up renders above are for art inspection; the ships remain at their
+original display scale in play. The original camera and zoom limits are not
+changed.
+
+### Verification for this revision
+
+- `npm ci`, `npm run build`, and `npm run test:art` passed.
+- All six original IWER emulated-Quest tests passed in headless Chromium with
+  SwiftShader: flight/braking, scan cooldown, hunter identification timeout,
+  passive pulse, lethal blast/rock fragmentation and hunter attack/restart.
+- Original and revised `tools/sim/torpedo-return.mjs` outputs were identical.
+- Desktop WebGL page and both actual meshes were rendered and inspected
+  in Chromium. No shader or page errors were observed in the smoke run.
+- Physical Quest headset feel and frame rate are **not yet verified**. The
+  original survival scope and all stated limits below are intentionally retained.
+
 
 ## Contents
 
@@ -90,6 +132,7 @@ WebXR needs `https` or `localhost`. To try a local build on a headset, forward t
 index.html            Built page, served by GitHub Pages. Do not edit by hand
 src/
   main.js             Rendering, input, sound, scanning and the frame loop
+  ship-art.js         Original batched ship geometry and pixel-art surface atlas
   sim.js              Physics: ships, rocks, torpedoes, blasts, heat, line of sight, G
   enemy.js            The hunter: what it senses, decides and does
   page.html           Page shell that the build fills in
@@ -99,6 +142,7 @@ tools/
 tests/
   harness.py          Emulated Quest 3 in Chromium
   run.py              The headset tests
+  art.mjs             Geometry, atlas, and baseline integrity checks
 ```
 
 `sim.js` and `enemy.js` never touch the screen, so whole fights can run in Node. They are also the parts worth carrying over to another engine.
@@ -166,6 +210,7 @@ python3 tests/run.py scan     # only tests with "scan" in the name
 They load the built page in an emulated Quest 3, work the controllers and check what happens. Screenshots go to `tests/out/`. Rendering is in software, so they are slow and say nothing about real frame rates.
 
 Opening the page with `#test` exposes its internals as `G_` in the console.
+If using a system Chromium, set `CHROMIUM_EXECUTABLE` to its executable path.
 
 ## Publishing
 

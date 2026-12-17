@@ -2,7 +2,7 @@
 
 The page exposes its internals as `G_` when opened with #test.
 """
-import contextlib, functools, http.server, math, pathlib, threading
+import contextlib, functools, http.server, math, os, pathlib, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -70,7 +70,10 @@ def headset():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     iwer = (ROOT / 'node_modules/iwer/build/iwer.min.js').read_text()
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'])
+        browser = p.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),
+            args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+                  '--enable-webgl', '--ignore-gpu-blocklist', '--no-zygote', '--in-process-gpu'])
         page = browser.new_page(viewport={'width': 1200, 'height': 640})
         page.add_init_script('{let s=4321;Math.random=()=>(s=(s*16807)%2147483647)/2147483647}')
         page.add_init_script(iwer + ';window.XD=new IWER.XRDevice(IWER.metaQuest3);XD.installRuntime({forceInstall:true});XD.stereoEnabled=true;')

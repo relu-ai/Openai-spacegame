@@ -13,7 +13,8 @@
     "sim:lock": "node tools/sim/lock-time.mjs",
     "sim:physics": "node tools/sim/physics.mjs",
     "sim:gforce": "node tools/sim/g-force.mjs",
-    "test": "python3 tests/run.py"
+    "test": "python3 tests/run.py",
+    "test:art": "node tests/art.mjs"
   },
   "dependencies": {
     "@fontsource/share-tech-mono": "^5.3.1",

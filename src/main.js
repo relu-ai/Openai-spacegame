@@ -29,6 +29,7 @@ import {
   fill,
 } from './sim.js';
 import { arrive, hunt } from './enemy.js';
+import { salvageGeometry, patrolGeometry, shipMaterial } from './ship-art.js';
 const TAU = Math.PI * 2,
   V = (a) => new T.Vector3(a[0], a[1], a[2]),
   fib = (n) =>
@@ -325,11 +326,16 @@ const solid = new T.ShaderMaterial({
   polygonOffsetUnits: 2,
   vertexShader:
     INST +
-    'attribute float h;varying float k,born;void main(){k=h;born=iK.w;gl_Position=projectionMatrix*viewMatrix*vec4(place(),1.);}',
+    'attribute float h;varying float k,born;varying vec3 localRock;void main(){k=h;born=iK.w;localRock=position;gl_Position=projectionMatrix*viewMatrix*vec4(place(),1.);}',
   fragmentShader:
     FADE +
-    `uniform vec4 uNuke;varying float fgone;uniform float uFront,uDim;varying vec3 wp;varying float d,vis,hot,far,k,born;float uFoeD(float g){float f=fract(g*1.1);return smoothstep(.5,.72,f)*(1.-smoothstep(.85,1.,f));}void main(){float e=edge(wp)*smoothstep(0.,.06,far),nearEye=length(wp-cameraPosition);if((born>.5&&d>uFront)||e<.02||nearEye<.2+.16*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5))discard;
-    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));float lit=step(0.,dot(n,uC-wp)),gone=uFront-d;vec3 c=mix(vec3(.022,.023,.04),vec3(.075,.08,.125),clamp(k,0.,1.)*vis)*max(uDim,.85*(1.-smoothstep(100.,150.,d)));
+    `uniform vec4 uNuke;varying float fgone;uniform float uFront,uDim;varying vec3 wp;varying float d,vis,hot,far,k,born;varying vec3 localRock;float uFoeD(float g){float f=fract(g*1.1);return smoothstep(.5,.72,f)*(1.-smoothstep(.85,1.,f));}void main(){float e=edge(wp)*smoothstep(0.,.06,far),nearEye=length(wp-cameraPosition);if((born>.5&&d>uFront)||e<.02||nearEye<.2+.16*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5))discard;
+    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));float lit=step(0.,dot(n,uC-wp)),gone=uFront-d;vec3 cell=floor(localRock*19.);float pix=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
+    float mineral=sin(localRock.x*5.1+localRock.z*3.)+cos(localRock.y*6.4-localRock.z*4.2);
+    vec3 base=mix(vec3(.12,.135,.17),vec3(.21,.16,.105),step(.55,mineral)*.65);
+    float sun=.58+.42*floor(max(0.,dot(n,normalize(vec3(.35,.8,.45))))*4.+.5)/4.;
+    float tex=.68+.32*floor(pix*3.)/2.;
+    vec3 c=mix(vec3(.022,.023,.04),base*sun*tex,clamp(k,0.,1.)*vis)*max(uDim,.85*(1.-smoothstep(100.,150.,d)));
     // the front: a hard bright edge, then contour lines trailing behind it
     float lead=exp(-abs(gone)*1.7),tail=gone>0.?exp(-gone/11.):0.,lines=smoothstep(.55,.75,fract(d*1.35))*(1.-smoothstep(.85,1.,fract(d*1.35)));c+=lit*(vec3(.75,.85,1.)*lead*.9+vec3(.28,.38,.85)*tail*(.16+.75*lines));
     if(fgone>-4.&&fgone<70.){float d2=uFoeD(fgone),L2=exp(-abs(fgone)*1.2),T2=fgone>0.?exp(-fgone/12.):0.;c+=vec3(1.,.4,.68)*L2*.95+vec3(.85,.16,.42)*T2*(.2+.8*d2);}\n    if(uNuke.w>.004){vec3 q=uNuke.xyz-wp;float m=length(q),s=dot(n,uC-wp)<0.&&dot(n,cameraPosition-wp)<0.?-1.:1.;if(dot(n,cameraPosition-wp)<0.)n=-n;c+=vec3(1.,.96,.9)*uNuke.w*max(0.,dot(n,q/m))/(1.+m*m*2.2);}
@@ -626,85 +632,26 @@ white.renderOrder = 98;
 white.visible = false;
 white.frustumCulled = false;
 cam.add(white);
+// Render-only models. Enemy visibility and its matrix are still managed by draw().
 const foeM = (() => {
-  const P = [],
-    E = [],
-    rb = [
-      [12, 0.05],
-      [8, 1.3],
-      [1, 2],
-      [-5.6, 2.1],
-      [-6, 3.2],
-      [-8, 3],
-      [-8, 1.8],
-      [-10, 2.5],
-    ],
-    N = 8,
-    pt = (i, j) => {
-      const g = ((j + 0.5) / N) * TAU,
-        [x, q] = rb[i];
-      return [x, Math.cos(g) * q, Math.sin(g) * q];
-    };
-  for (let i = 1; i < rb.length; i++)
-    for (let j = 0; j < N; j++) {
-      const a = pt(i - 1, j),
-        b = pt(i - 1, j + 1),
-        c = pt(i, j + 1),
-        d = pt(i, j);
-      P.push(...a, ...d, ...c, ...a, ...c, ...b);
-      E.push(...c, ...d);
-      if (j % 2 === 0) E.push(...a, ...d);
-    }
-  for (let j = 0; j < N; j++) P.push(-9.4, 0, 0, ...pt(7, j + 1), ...pt(7, j));
-  for (const g of [0, TAU / 3, (2 * TAU) / 3]) {
-    const y = Math.cos(g),
-      z = Math.sin(g),
-      y2 = -z * 0.16,
-      z2 = y * 0.16,
-      f = [
-        [-1, 1.8],
-        [-5.5, 5.2],
-        [-8.5, 5.2],
-        [-7, 1.8],
-      ].map(([x, q]) => [
-        [x, y * q + y2, z * q + z2],
-        [x, y * q - y2, z * q - z2],
-      ]);
-    for (const s of [0, 1]) P.push(...f[0][s], ...f[1][s], ...f[2][s], ...f[0][s], ...f[2][s], ...f[3][s]);
-    for (let i = 0; i < 4; i++) {
-      const A = f[i],
-        B = f[(i + 1) % 4];
-      P.push(...A[0], ...B[0], ...B[1], ...A[0], ...B[1], ...A[1]);
-      E.push(...A[0], ...B[0]);
-    }
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-  const e = new T.BufferGeometry();
-  e.setAttribute('position', new T.Float32BufferAttribute(E, 3));
-  const U = {
-      uNuke: RU.uNuke,
-      uA: { value: 1 },
-      uS: { value: 9 },
-      uT: { value: new T.Vector3(0.45, 0.62, 1) },
-      uD: { value: new T.Vector3(1, 0, 0) },
-    },
-    m = new T.Mesh(
-      g,
-      new T.ShaderMaterial({
-        uniforms: U,
-        side: T.DoubleSide,
-        vertexShader:
-          'varying vec3 wp,lp;void main(){lp=position;vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-        fragmentShader:
-          'uniform vec4 uNuke;uniform float uA,uS;uniform vec3 uT,uD;varying vec3 wp,lp;void main(){if(uA<.99&&fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)>uA)discard;vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;float panel=step(.06,fract(lp.x*.5))*step(.05,fract(atan(lp.z,lp.y)*1.2732)),tone=.82+.18*step(.5,fract(sin(dot(floor(vec2(lp.x*.5,atan(lp.z,lp.y)*1.2732)),vec2(41.,17.)))*97.));vec3 b=mix(vec3(.05,.045,.055),vec3(.36,.33,.36)*tone,panel);if(lp.x<-6.&&lp.x>-8.)b=mix(b,vec3(.62,.16,.34),.75);if(lp.x>8.)b=vec3(.5,.14,.28);float l=.3+.75*max(0.,dot(n,normalize(vec3(.35,.8,.45))))+.25*max(0.,dot(n,normalize(vec3(-.6,-.2,.5))));vec3 c=b*l;if(uNuke.w>.004){vec3 q=uNuke.xyz-wp;float d=length(q);c+=vec3(1.,.96,.9)*uNuke.w*max(0.,dot(n,q/d))/(1.+d*d*2.2);}if(uS<6.){float x=dot(lp,uD)/12.*.5+.5,e=uS/.75-x*1.15,ln=fract(x*16.);float L=exp(-abs(e)*16.),tail=e>0.?exp(-uS*.55):0.;c=mix(c,c*.35,tail*.8);c+=mix(uT,vec3(1.),.55)*L*1.4+uT*tail*(.16+1.05*smoothstep(.5,.7,ln)*(1.-smoothstep(.85,1.,ln)));}gl_FragColor=vec4(c,1.);}',
-      }),
-    );
-  const l = new T.LineSegments(e, new T.LineBasicMaterial({ color: 0xff7fb4, transparent: true, depthWrite: false }));
+  const { g, e } = patrolGeometry(),
+    { U, material } = shipMaterial(RU.uNuke),
+    m = new T.Mesh(g, material),
+    l = new T.LineSegments(e, new T.LineBasicMaterial({ color: 0xff7fb4, transparent: true, depthWrite: false }));
   m.add(l);
   m.matrixAutoUpdate = false;
   m.frustumCulled = l.frustumCulled = false;
   m.visible = false;
+  tank.add(m);
+  return { m, l, U };
+})();
+const tugM = (() => {
+  const { g, e } = salvageGeometry(), { U, material } = shipMaterial(RU.uNuke, true),
+    m = new T.Mesh(g, material);
+  const l = new T.LineSegments(e, new T.LineBasicMaterial({ color: 0xdac698, transparent: true, opacity: 0.33, depthWrite: false }));
+  m.add(l);
+  m.matrixAutoUpdate = false;
+  m.frustumCulled = l.frustumCulled = false;
   tank.add(m);
   return { m, l, U };
 })();
@@ -1715,7 +1662,7 @@ function draw() {
         else foeM.U.uT.value.set(1, 0.4, 0.68);
         const d = unit3(o);
         foeM.U.uD.value.set(dot3(d, n), dot3(d, A), dot3(d, B));
-        foeM.l.material.opacity = Math.min(1, 0.75 + h) * al;
+        foeM.l.material.opacity = Math.min(0.72, 0.25 + h * 0.47) * al;
         if (echo?.mine) foeM.l.material.color.setRGB(1 - 0.45 * h, 0.5 + 0.25 * h, 0.7 + 0.3 * h);
         else foeM.l.material.color.setRGB(1, 0.5 + 0.3 * h, 0.7 + 0.2 * h);
       }
@@ -1811,33 +1758,28 @@ function draw() {
       );
     }
   }
-  // ship
+  // Ship model uses the same nose, center, and screen-relative size as the old wire hull.
   const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   let A = cr(nose, Math.abs(nose[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
   A = mul(A, 1 / L3(A));
   const B = cr(nose, A),
     z = 0.0028 * k,
-    tip = mul(nose, 11 * z),
-    tail = mul(nose, -4 * z),
+    tail = mul(nose, -7.1 * z),
     sa = w.over ? 0.35 : 1,
     hl = w.hull ?? 1,
-    HC =
-      hl > 0.85
-        ? INK
-        : hl > 0.45
-          ? WARN.map((v, i) => v + ((INK[i] - v) * (hl - 0.45)) / 0.4)
-          : RED.map((v, i) => v + ((WARN[i] - v) * hl) / 0.45),
     fk = hl < 0.5 && Math.random() < 0.25 * (1 - hl) ? 0.35 : 1;
-  for (const [d, m] of [
-    [A, 5],
-    [B, 3],
-    [A, -5],
-    [B, -3],
-  ]) {
-    const f = mad(mul(nose, -7 * z), d, m * z);
-    ink.add(tip, f, HC, sa * fk, 1.4 + (1 - hl) * 0.8);
-    ink.add(f, tail, HC, sa * fk, 1.4 + (1 - hl) * 0.8);
-  }
+  tugM.m.matrix.set(
+    nose[0] * z, A[0] * z, B[0] * z, 0,
+    nose[1] * z, A[1] * z, B[1] * z, 0,
+    nose[2] * z, A[2] * z, B[2] * z, 0,
+    0, 0, 0, 1,
+  );
+  tugM.m.matrixWorldNeedsUpdate = true;
+  tugM.U.uA.value = sa * fk;
+  tugM.U.uHull.value = hl;
+  tugM.l.material.color.setRGB(1, 0.83 * hl + 0.22 * (1 - hl), 0.45 * hl + 0.12 * (1 - hl));
+  tugM.l.material.opacity = (0.32 + (1 - hl) * 0.33) * sa * fk;
+  tugM.U.uBurn.value = !w.over && burning ? Math.min(1, acc / K.sa * 1.6) : 0;
   if (!w.over && burning) {
     const hard = acc / G / GAIN > 4.2,
       fl = (0.02 + 0.07 * Math.min(1, (acc / K.sa) * 1.6)) * (0.85 + 0.15 * Math.random()) * k,
@@ -2738,6 +2680,7 @@ if (location.hash === '#test')
     get w() {
       return w;
     },
+    art: () => ({ player: tugM.m.geometry.attributes.position.count / 3, enemy: foeM.m.geometry.attributes.position.count / 3, playerMatrix: tugM.m.matrix.elements.slice(), visible: foeM.m.visible }),
     get zoom() {
       return zoom;
     },
