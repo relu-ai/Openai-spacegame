@@ -1,6 +1,6 @@
 # Silent Vector
 
-**Operation 01: Black Ice** — an original browser-based hard-science-fiction space-stealth game designed for standalone WebXR headsets and desktop browsers.
+**Two original operations** in a browser-based hard-science-fiction space-stealth game designed for standalone WebXR headsets and desktop browsers.
 
 A small reconnaissance ship must cross a contested debris belt, recover intelligence from an isolated relay, then escape to an extraction corridor. Two autonomous patrol vessels investigate thermal emissions and active scans. Drift cold, use asteroid cover, and avoid prolonged exposure. Two disposable thermal decoys can break a pursuit long enough to manoeuvre away.
 
@@ -8,7 +8,7 @@ A small reconnaissance ship must cross a contested debris belt, recover intellig
 
 ![Procedural spacecraft geometry preview](assets/ship-lineup.jpg)
 
-All five designs are original, built from equipment-driven low-poly hulls rather than imported assets. The recon courier has stowed radiators and heat sink bays; the twin-drive patrol has outriggers, open trusses and radiator banks; the tall sentinel has vertical radiator stacks and a sensor tower; the relay has a parabolic dish and power arrays; the freighter uses eight removable cargo cassettes. The first mission uses the courier in the briefing, the patrol and sentinel as hunters, and the relay as the objective. The freighter is ready for later missions. This image is an offline Blender geometry review, not a WebGL gameplay screenshot.
+All five designs are original, built from equipment-driven low-poly hulls rather than imported assets. The recon courier has stowed radiators and heat sink bays; the twin-drive patrol has outriggers, open trusses and radiator banks; the tall sentinel has vertical radiator stacks and a sensor tower; the relay has a parabolic dish and power arrays; the freighter uses eight removable cargo cassettes. The first mission uses the courier in the briefing, the patrol and sentinel as hunters, and the relay as the objective. Ash Ledger uses the freighter as its recovery objective and a relay as its optical transmission terminal. This image is an offline Blender geometry review, not a WebGL gameplay screenshot.
 
 ## Play
 
@@ -40,7 +40,11 @@ Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr
 
 In the flight controls menu, choose 30° or 45° VR snap turns and Performance (0.90 XR framebuffer scale) or Quality (1.0). Game controls remain seated-relative, with no artificial pitch/roll in VR. On returning from a hidden or blurred headset session, release triggers and sticks to re-arm movement. Controller haptics are optional and used only for meaningful alerts.
 
-### Mission
+### Operations
+
+Select the operation on the briefing screen, then start desktop flight or enter VR. Fly again replays the current operation; on desktop, Operations (or Pause → Abort to Operations) returns to selection. After a VR mission, B/Y replays the same operation; exit immersive VR to choose another.
+
+**01 / Black Ice — intercept and extract**
 
 1. Follow the pale objective marker to the relay. Get within 110 m and below 22 m/s to receive nine seconds of intelligence.
 2. The objective moves to the extraction point automatically when the transfer completes.
@@ -48,6 +52,15 @@ In the flight controls menu, choose 30° or 45° VR snap turns and Performance (
 4. If a rock interrupts the direct approach, strafe or climb above it. A short burn followed by coasting is often safer than full thrust. Radiators release heat faster but increase immediate signature; the active scan reveals contacts while advertising your last position.
 5. The cockpit tactical scope is relative to craft heading: orange edge arcs are fresh passive bearings (range unknown); orange diamonds are measured active fixes; hollow diamonds and expanding circles indicate old or uncertain fixes. Pale amber is the mission objective, blue marks own decoys and drift vector, dim circles indicate nearby rocks. Objective range/vertical offset and braking distance are shown. For VR, steer the craft independently of headset look.
 6. Deploy a thermal decoy only when it buys enough time to drift or manoeuvre away. There are two per flight, with a four-second cooldown. They drift away from your ship, radiate for up to 19 seconds and can absorb a hostile shot; the patrol can reacquire you if you stay close.
+
+**02 / Ash Ledger — recover, transmit, extract**
+
+1. Approach the silent freighter within 125 m at less than 18 m/s. Hold for eight seconds to recover the manifest.
+2. Follow the new green objective marker to the optical terminal. Within 145 m, slow below 16 m/s, maintain signature at or below 30%, and keep a direct optical path. Let the ship cool and drift; radiators, braking and active scans can push signature above the limit.
+3. The optical link needs eight uninterrupted seconds. Excess speed, high signature, range or asteroid occlusion drops the link and resets its progress (the recovered ledger is retained). The cockpit and desktop indicate the reason.
+4. Reach within 100 m of extraction at less than 28 m/s after transmission. Extraction before the link completes is not possible.
+
+Both operations show the active objective, required speed/range, progress, and an inertial drift collision forecast. A warning predicts the first rock impact within 12 seconds at current velocity, separate from the hostile-contact alert. It assumes no further manoeuvres; use the brake or strafe to change course. Desktop debrief shows hull, peak signature, tracked time, active scans, decoys and collisions/hostile hits; the VR panel reports the result, remaining hull and elapsed time.
 
 ## Stealth model
 
@@ -59,6 +72,7 @@ In the flight controls menu, choose 30° or 45° VR snap turns and Performance (
 ## Architecture
 
 - `src/sim.mjs` — fixed-step deterministic flight, heat, collision/mission states and telemetry. No DOM or renderer dependency.
+- `src/missions.mjs` — authored scenario catalogue, seeded debris, objective rules and stage-specific briefings.
 - `src/math.mjs` — common vector math and sphere occlusion.
 - `src/sensors.mjs` — passive bearings, finite-range active echoes, aging observations and contact-based masking estimates.
 - `src/hunters.mjs` — patrol, investigation, search, tracking, thermal decoys and collision-aware steering.
@@ -77,9 +91,9 @@ In the flight controls menu, choose 30° or 45° VR snap turns and Performance (
 node --test tests/*.test.mjs
 ```
 
-29 tests pass: initial mission physics and complete flight, tactical sensing/hunter/decoy behaviour, original blueprint geometry validation, XR neutral re-arming and snap-turn/analog/edge mapping. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
+38 tests pass: physics, both complete missions, tactical sensing/hunter/decoy behaviour, original blueprint geometry, XR controls, simultaneous failure/extraction precedence, debrief counters and 3D drift forecasting. The conservative scripted pilot (normal flight inputs, real collisions and hunter AI) completes Ash Ledger on five field seeds in ~88.2 s with 100% hull; it also completes the original Black Ice. These are simulation results, not human or headset playtests. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
 
-The local Playwright browser smoke test could not start during the first development pass because Chromium's executable was missing; rendering and real Quest performance therefore remain unverified. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
+The local Playwright browser smoke test could not start because Chromium's executable was missing; rendering and real Quest performance therefore remain unverified. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
 
 ```sh
 python -m pip install playwright
@@ -104,5 +118,5 @@ python tools/compose-lineup.py /tmp/silent-vector-previews assets/ship-lineup.jp
 - GitHub Pages publishing status is not yet verified; Pages may need enabling in repository settings.
 - Test immersive WebXR controller mapping and comfort on a real Quest. Desktop browser launch also still needs verification.
 - Hunter navigation, emission ranges, pulse propagation and weapons are stylised gameplay abstractions; expand balance and combat feedback after real playtests.
-- The first mission is one authored operational scenario. Expand objective variety, balance, flight feedback and performance on physical Quest hardware. HRTF audio is implemented but needs real headset listening tests.
+- Both authored operations are simulation-tested; human difficulty tuning, VR selection within the headset and additional mission variety remain future work. HRTF audio is implemented but needs real headset listening tests.
 - All geometry and procedural art are original. No external game or television assets are used.

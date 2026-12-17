@@ -1,5 +1,6 @@
 import {V,CONFIG,newWorld,start,step,objective,telemetry,clamp} from './sim.mjs';
 import {createEnvironment,createWorldVisuals} from './scene.mjs';
+import {missionById} from './missions.mjs';
 import {XRControls} from './controls.mjs';
 import {createModels} from './models.mjs';
 import {AudioSystem} from './audio.mjs';
@@ -50,16 +51,32 @@ function boot(T){
     }
     return i;
   }
-  function resetMission(){
-    world=newWorld();worldVisuals.build(world);start(world);mode='game';paused=false;xrPaused=false;lastHud=-1;acc=0;clearInput();
-    $('menu').hidden=true;$('result').hidden=true;$('hud').hidden=renderer.xr.isPresenting;audio.start();updateVisual();
+  const picker=$('mission-select');
+  function briefing(id){
+    const m=missionById(id);picker.value=m.id;
+    $('briefing-kicker').textContent='OPERATION '+m.number+' / '+m.name.toUpperCase();
+    $('briefing-copy').textContent=m.summary;
+    $('briefing-steps').replaceChildren(...m.briefing.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
+  }
+  function chooseMission(id){
+    if(mode==='game'&&!paused)return;
+    world=newWorld(91287,id);worldVisuals.build(world);preview.position.set(world.player.p[0]+19,world.player.p[1]+2,world.player.p[2]-53);
+    mode='menu';paused=false;lastHud=-1;clearInput();briefing(world.missionId);picker.disabled=false;
+    $('menu').hidden=false;$('result').hidden=true;$('hud').hidden=true;$('play').textContent='BEGIN DESKTOP MISSION';$('abort').hidden=true;
+    updateVisual();
+  }
+  picker.addEventListener('change',()=>chooseMission(picker.value));
+  briefing(world.missionId);
+  function resetMission(id=world.missionId){
+    world=newWorld(91287,id);worldVisuals.build(world);briefing(world.missionId);picker.disabled=true;start(world);mode='game';paused=false;xrPaused=false;lastHud=-1;acc=0;clearInput();
+    $('menu').hidden=true;$('result').hidden=true;$('abort').hidden=true;$('hud').hidden=renderer.xr.isPresenting;audio.start();updateVisual();
   }
   function togglePause(){
     if(world.status!=='RUNNING')return;paused=!paused;clearInput();last=0;$('menu').hidden=!paused;$('hud').hidden=paused;
-    $('play').textContent=paused?'RESUME MISSION':'BEGIN DESKTOP MISSION';if(paused)pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};
+    $('play').textContent=paused?'RESUME MISSION':'BEGIN DESKTOP MISSION';$('abort').hidden=!paused;if(paused)pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};
   }
-  $('play').addEventListener('click',()=>{if(paused)togglePause();else resetMission();});
-  $('pause').addEventListener('click',togglePause);$('restart').addEventListener('click',resetMission);
+  $('play').addEventListener('click',()=>{if(paused)togglePause();else resetMission(picker.value);});
+  $('pause').addEventListener('click',togglePause);$('abort').addEventListener('click',()=>chooseMission(world.missionId));$('restart').addEventListener('click',()=>resetMission());$('mission-menu').addEventListener('click',()=>chooseMission(world.missionId));
   $('exit-vr').addEventListener('click',()=>renderer.xr.getSession()?.end());
   const vr=$('vr');vr.addEventListener('click',async()=>{
     audio.start();try{
@@ -71,8 +88,12 @@ function boot(T){
     }catch(e){$('loading').textContent='VR could not start: '+e.message;}
   });
   if(navigator.xr){navigator.xr.isSessionSupported('immersive-vr').then(s=>{vr.disabled=!s;vr.textContent=s?'ENTER VR':'VR NOT DETECTED';}).catch(()=>{vr.textContent='VR UNAVAILABLE';});}else vr.textContent='VR NOT DETECTED';
-  renderer.xr.addEventListener('sessionstart',()=>{resetMission();$('hud').hidden=true;});
-  renderer.xr.addEventListener('sessionend',()=>{xrPaused=false;clearInput();last=0;acc=0;if(world.status==='RUNNING'){paused=true;$('menu').hidden=false;$('hud').hidden=true;$('play').textContent='RESUME MISSION';}else $('result').hidden=false;});
+  renderer.xr.addEventListener('sessionstart',()=>{
+    if(mode==='game'&&paused&&world.status==='RUNNING'){paused=false;xrPaused=false;clearInput();acc=0;last=0;$('menu').hidden=true;$('result').hidden=true;lastHud=-1;}
+    else resetMission(picker.value);
+    $('hud').hidden=true;
+  });
+  renderer.xr.addEventListener('sessionend',()=>{xrPaused=false;clearInput();last=0;acc=0;if(world.status==='RUNNING'){paused=true;$('menu').hidden=false;$('hud').hidden=true;$('play').textContent='RESUME MISSION';$('abort').hidden=false;}else $('result').hidden=false;});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&!renderer.xr.isPresenting&&mode==='game'&&!paused)togglePause();});
   $('play').disabled=false;$('loading').textContent='FLIGHT SYSTEMS READY  /  WebXR + desktop';
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
@@ -87,15 +108,18 @@ function boot(T){
       $('result-kicker').textContent=world.status==='WON'?'OPERATION COMPLETE':'OPERATION FAILED';
       $('result-title').textContent=world.status==='WON'?'EXTRACTED.':'SIGNAL LOST.';
       $('result-copy').textContent=world.message+'  Hull '+Math.ceil(s.hull)+'% · '+Math.round(world.time)+' sec.';
+      const entries=[['Hull remaining',Math.ceil(s.hull)+'%'],['Peak signature',Math.round(world.stats.peakSignature)+'%'],['Tracked',world.stats.trackedSeconds.toFixed(1)+' s'],['Active scans',world.stats.scans],['Decoys used',world.stats.decoys],['Collisions / hits',world.stats.collisions+' / '+world.stats.hits]];
+      $('debrief').replaceChildren(...entries.map(([label,value])=>{const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;div.append(dt,dd);return div;}));
       paintPanel(telemetry(world));audio.update(0,false);
     }
   }
   function updateHUD(d){
-    $('mission').textContent=d.stage==='RECON'?'RECON / INTERCEPT RELAY':'EXTRACT / EXIT CORRIDOR';
-    $('range').textContent=Math.round(d.range)+' m  /  '+(d.vertical>=0?'+':'')+Math.round(d.vertical)+' m Y';$('bearing-arrow').style.transform='rotate('+(d.bearing*180/Math.PI)+'deg)';
+    $('mission').textContent=missionById(d.missionId).name.toUpperCase()+' / '+d.stage+' · '+d.objective.name;
+    $('range').textContent=Math.round(d.range)+' m / '+Math.round(d.closingSpeed)+' m/s closing / '+(d.vertical>=0?'+':'')+Math.round(d.vertical)+' m Y';$('bearing-arrow').style.transform='rotate('+(d.bearing*180/Math.PI)+'deg)';
     $('speed').textContent=Math.round(d.speed);for(const k of ['heat','signature','hull']){$(k).textContent=Math.round(d[k])+'%';$(k+'-meter').value=d[k];}
     const a=$('alert');a.className='alert '+(d.danger>.7?'danger':d.danger>.26?'warn':'');a.textContent=d.danger>.7?'TRACKED / EVADE':d.danger>.26?'CONTACT INVESTIGATING':d.cover==='MASKED'?'CONTACT MASKED':'PASSIVE / LISTENING';
-    $('prompt').textContent=world.message;$('systems').textContent='DATA '+Math.round(d.data*100)+'%  ·  RADIATORS '+(d.radiators?'OPEN':'CLOSED')+'  ·  SCAN '+(d.ping>0?d.ping.toFixed(1)+'s':'READY')+'  ·  DECOYS '+d.decoys+(d.decoyCooldown>0?' ('+Math.ceil(d.decoyCooldown)+'s)':'')+'  ·  CONTACTS '+d.contacts.length+'  ·  STOP '+Math.round(d.stoppingDistance)+' m';
+    const hazard=$('collision-warning');hazard.hidden=!d.collision;hazard.textContent=d.collision?(d.collision.urgent?'BRAKE / ':'DRIFT PATH / ')+'ROCK IMPACT IN '+d.collision.seconds.toFixed(1)+'s':'';
+    $('prompt').textContent=world.message;$('systems').textContent=d.objective.label+' '+Math.round(d.objective.progress*100)+'%  ·  RADIATORS '+(d.radiators?'OPEN':'CLOSED')+'  ·  SCAN '+(d.ping>0?d.ping.toFixed(1)+'s':'READY')+'  ·  DECOYS '+d.decoys+(d.decoyCooldown>0?' ('+Math.ceil(d.decoyCooldown)+'s)':'')+'  ·  CONTACTS '+d.contacts.length+'  ·  STOP '+Math.round(d.stoppingDistance)+' m';
   }
   function paintPanel(d){
     const c=cockpit.canvas.getContext('2d'),W=1024,H=512;
@@ -103,7 +127,7 @@ function boot(T){
     const text=(t,x,y,size=25,color='#b2d4d5',align='left')=>{c.font='600 '+size+'px monospace';c.fillStyle=color;c.textAlign=align;c.fillText(t,x,y);};
     const bar=(label,v,x,y,color)=>{text(label,x,y,23);text(Math.round(v)+'%',x+240,y,23,color,'right');c.fillStyle='#293b42';c.fillRect(x,y+13,240,10);c.fillStyle=color;c.fillRect(x,y+13,240*clamp(v/100),10);};
     text('SILENT VECTOR / FLIGHT',35,45,28,'#c6d7d6');text(d.status==='WON'?'EXTRACTED':d.status==='LOST'?'SIGNAL LOST':d.danger>.7?'TRACKED':d.danger>.26?'INVESTIGATE':'LISTENING',990,45,24,d.danger>.6?'#ffa99a':'#a8d8c9','right');
-    text(d.stage==='RECON'?'RELAY / DATA':'EXTRACTION',34,91,30,'#e8ba85');text(Math.round(d.range)+' m',34,137,41);text('VEL '+Math.round(d.speed)+' m/s',34,177,26);
+    text(d.objective.name,34,91,27,'#e8ba85');text(Math.round(d.range)+' m',34,137,41);text('VEL '+Math.round(d.speed)+' m/s',34,177,26);text('LIMIT '+d.objective.speed+'m/s · '+d.objective.range+'m',34,204,16,'#9bbac2');
     text('Y '+(d.vertical>=0?'+':'')+Math.round(d.vertical),196,137,22,'#a4c4c9');
     bar('HEAT',d.heat,34,226,d.heat>65?'#e6a066':'#a3cdd1');bar('SIGNATURE',d.signature,34,289,d.signature>55?'#e6a066':'#a3cdd1');bar('HULL',d.hull,34,352,d.hull<45?'#f29589':'#a3cdd1');
     // A relative sensor plot. A passive contact is an angular wedge, not an
@@ -142,18 +166,18 @@ function boot(T){
     c.strokeStyle='#9ac9d1';c.lineWidth=2;c.beginPath();c.moveTo(cx,cy);c.lineTo(vx,vy);c.stroke();c.restore();
     text('SCOPE / 720m',cx,110,22,'#829da7','center');
     text('ARC: BEARING / ◇: FIX',cx,421,16,'#829da7','center');
-    text('DATA',742,104,25);text(Math.round(d.data*100)+'%',742,148,42,'#e8ba85');
+    text(d.objective.label,742,104,25);text(Math.round(d.objective.progress*100)+'%',742,148,42,'#e8ba85');
     text('RADIATORS',742,211,21);text(d.radiators?'OPEN':'CLOSED',742,242,27,d.radiators?'#e8ba85':'#a5ced0');
     text('SCAN / DECOYS',742,292,21);text((d.ping>0?d.ping.toFixed(1)+'s':'RDY')+' / '+d.decoys+(d.decoyCooldown>0?' ('+Math.ceil(d.decoyCooldown)+'s)':''),742,323,24);
     text('CONTACTS '+d.contacts.length,742,376,23);
     text(d.cover==='UNKNOWN'?'NO CONTACT':d.cover==='MASKED'?'MASKED':d.cover==='PARTIAL'?'PARTIAL COVER':'OPEN BEARING',742,407,21,d.cover==='MASKED'?'#a3d4bb':'#e0b28a');
-    text('STOP '+Math.round(d.stoppingDistance)+' m',34,405,19,'#9bbac2');
-    c.fillStyle='#243a42';c.fillRect(24,432,976,56);const msg=d.status==='WON'?'MISSION COMPLETE — B/Y RESTART':d.status==='LOST'?'MISSION FAILED — B/Y RESTART':world.message.toUpperCase();text(msg.slice(0,66),38,467,23,d.status==='LOST'?'#ffb1a1':'#c4dcda');
+    text(d.collision?'IMPACT '+d.collision.seconds.toFixed(1)+'s':'STOP '+Math.round(d.stoppingDistance)+' m',34,405,19,d.collision?'#ffa48a':'#9bbac2');
+    c.fillStyle='#243a42';c.fillRect(24,432,976,56);const msg=d.status==='WON'?'EXTRACTED · HULL '+Math.ceil(d.hull)+'% · '+Math.round(world.time)+'s · B/Y RESTART':d.status==='LOST'?'MISSION FAILED — B/Y RESTART':d.collision?.urgent?'BRAKE OR STRAFE — ROCK IMPACT '+d.collision.seconds.toFixed(1)+'s':world.message.toUpperCase();text(msg.slice(0,74),38,467,21,d.status==='LOST'||d.collision?.urgent?'#ffb1a1':'#c4dcda');
     cockpit.texture.needsUpdate=true;
   }
   function sendHaptics(events){
     if(!renderer.xr.isPresenting||!events.length)return;
-    const strength=events.some(e=>e.type==='hit'||e.type==='collision') ? .40 : events.some(e=>e.type==='lock') ? .20 : events.some(e=>e.type==='decoy'||e.type==='data') ? .12 : 0;
+    const strength=events.some(e=>e.type==='hit'||e.type==='collision') ? .40 : events.some(e=>e.type==='lock') ? .20 : events.some(e=>e.type==='decoy'||e.type==='data'||e.type==='uplink') ? .12 : 0;
     if(!strength)return;
     for(const source of renderer.xr.getSession()?.inputSources||[]){
       try{const pulse=source.gamepad?.hapticActuators?.[0]?.pulse(strength,90);pulse?.catch?.(()=>{});}catch{}
@@ -173,6 +197,6 @@ function boot(T){
   }
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;clearInput();audio.update(0,false);$('hud').hidden=true;$('menu').hidden=false;$('play').disabled=true;$('vr').disabled=true;$('loading').textContent='Graphics context lost. Reload to recover flight systems.';});
   renderer.setAnimationLoop(loop);
-  // Deterministic read-only test hook, enabled explicitly on local/Pages test URLs.
+  // Deterministic test hook, enabled explicitly on local/Pages test URLs only.
   if(location.hash==='#test')window.SilentVector={getWorld:()=>world,telemetry:()=>telemetry(world),start:resetMission,step:(input,dt=CONFIG.step)=>step(world,input,dt),renderer};
 }

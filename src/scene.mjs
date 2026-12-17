@@ -1,4 +1,5 @@
 import {V,rng,clamp,objective} from './sim.mjs';
+import {missionById} from './missions.mjs';
 // Static environment and mission rendering. The simulation stays separate.
 export function createEnvironment(T,scene){
   const rand=rng(4312),stars=new Float32Array(2100*3),colors=new Float32Array(stars.length);
@@ -47,7 +48,7 @@ export function createWorldVisuals(T,scene,models){
   const extractionRing=new T.TorusGeometry(34,1.1,5,32);
   const markerDiamond=new T.TorusGeometry(13,.35,5,4),markerCircle=new T.TorusGeometry(18,.15,5,36);
   const beamMat=new T.LineBasicMaterial({color:0xffb38c,transparent:true,opacity:.85});
-  let hunters=[],beams=[],relay,extract,marker,decoys=new Map();
+  let hunters=[],beams=[],relay,uplink,extract,marker,decoys=new Map();
   const tmp=new T.Object3D(),v=new T.Vector3(),q=new T.Quaternion(),minusZ=new T.Vector3(0,0,-1);
   function clear(){
     group.traverse(o=>{
@@ -69,7 +70,10 @@ export function createWorldVisuals(T,scene,models){
       }mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
       mesh.computeBoundingSphere();group.add(mesh);
     }
-    relay=models.vessel('relay');relay.position.set(...world.relay);relay.rotation.y=.45;group.add(relay);
+    const mission=missionById(world.missionId);
+    relay=models.vessel(mission.reconModel);relay.position.set(...world.relay);relay.rotation.y=.45;models.setEngine(relay,0);group.add(relay);
+    uplink=null;
+    if(world.uplink){uplink=models.vessel('relay');uplink.position.set(...world.uplink);uplink.rotation.set(.14,-.68,.15);group.add(uplink);}
     extract=new T.Group();
     for(const sign of [-1,1]){const t=new T.Mesh(extractionRing,extractMarkerMat);t.position.z=sign*13;extract.add(t);}
     extract.position.set(...world.extraction);group.add(extract);
@@ -96,7 +100,7 @@ export function createWorldVisuals(T,scene,models){
     for(const [id,mesh] of decoys)if(!world.decoys.some(d=>d.id===id)){group.remove(mesh);decoys.delete(id);}
     extract.visible=world.stage==='EXTRACT';marker.position.set(...objective(world));marker.quaternion.copy(camera.getWorldQuaternion(q));
     marker.scale.setScalar(clamp(V.dist(s.p,objective(world))/380,.85,2.25));marker.visible=world.status==='RUNNING';
-    relayMarkerMat.color.setHex(world.stage==='EXTRACT'?0xe2bc7d:0xa2c9c8);
+    relayMarkerMat.color.setHex(world.stage==='EXTRACT'?0xe2bc7d:world.stage==='UPLINK'?0x93c9a5:0xa2c9c8);
     relay.rotation.y=.45+world.time*.012;
   }
   return {build,update,clear};

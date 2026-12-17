@@ -63,7 +63,7 @@ export class AudioSystem {
       if(e.type==='decoy')this.tone(185,340,.23,.035);
       if(e.type==='decoyHit')this.tone(80,45,.36,.055);
       if(e.type==='hit'||e.type==='collision')this.tone(90,34,.46,.10,direction);
-      if(e.type==='data'||e.type==='win')this.tone(450,900,.65,.05);
+      if(e.type==='data'||e.type==='uplink'||e.type==='win')this.tone(450,900,.65,.05);
       if(e.type==='loss')this.tone(150,50,1.2,.06);
     }
   }

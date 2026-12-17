@@ -1,36 +1,22 @@
 // Silent Vector: deterministic, renderer-independent fixed-step mission simulation.
 // Distance in metres, speed in metres/sec, heat/signature as 0..100 units.
-import {V,clamp,rng,forward,lineClear,angle} from './math.mjs';
+import {V,clamp,rng,forward,lineClear} from './math.mjs';
 import {newHunter,updateHunter,updateDecoys,launchDecoy} from './hunters.mjs';
+import {missionById,createRocks,objective,objectiveInfo,updateMission} from './missions.mjs';
 import {newSensors,beginSweep,updateSensors,contacts,coverEstimate,SENSOR} from './sensors.mjs';
 export {V,clamp,rng,forward,lineClear,contacts};
-export const CONFIG=Object.freeze({step:1/60,maxSpeed:95,thrust:21,brake:27,relayRange:110,relaySpeed:22,downloadSeconds:9,extractRange:100,extractSpeed:28,pingCooldown:7,pingDuration:SENSOR.range/SENSOR.waveSpeed});
-const patrolA=[[220,24,150],[310,5,-155],[120,-30,-385],[-180,28,-210],[-80,40,95]];
-const patrolB=[[-340,85,-490],[110,65,-590],[590,40,-430],[480,25,-180],[-140,50,-260]];
-const fixedRocks=[
-  {p:[-91,-3,325],r:69},{p:[118,20,120],r:65},{p:[-129,-16,-45],r:88},
-  {p:[90,-40,-305],r:70},{p:[285,5,-376],r:72},{p:[385,85,-500],r:58},
-  {p:[-245,-48,90],r:70},{p:[-110,65,-435],r:80}
-];
-export function newWorld(seed=91287){
-  const random=rng(seed);
-  const p=[-10,0,570], relay=[0,0,-170], extraction=[535,0,-575];
-  const rocks=fixedRocks.map(r=>({p:[...r.p],r:r.r}));
-  while(rocks.length<52){
-    const q=[(random()-.5)*1660,(random()-.5)*550,(random()-.5)*1660-80],r=22+random()*54;
-    const routeX=q[2]>-170?0:(-170-q[2])*1.32;
-    if(Math.abs(q[0]-routeX)<r+72&&Math.abs(q[1])<r+64)continue;
-    if([p,relay,extraction].some(x=>V.dist(x,q)<r+125))continue;
-    if(rocks.some(x=>V.dist(x.p,q)<x.r+r+14))continue;
-    rocks.push({p:q,r});
-  }
-  return {seed,time:0,status:'READY',stage:'RECON',message:'Intercept the communications relay. Stay cold and use rock cover.',
-    player:{p,v:[0,0,0],yaw:0,pitch:0,heat:12,signature:9,radiators:false,hull:100,
+export const CONFIG=Object.freeze({step:1/60,maxSpeed:95,thrust:21,brake:27,pingCooldown:7,pingDuration:SENSOR.range/SENSOR.waveSpeed});
+export function newWorld(seed=91287,missionId='black-ice'){
+  const m=missionById(missionId),rocks=createRocks(m,seed);
+  return {seed,missionId:m.id,time:0,status:'READY',stage:'RECON',message:m.briefing[0],
+    player:{p:[...m.start],v:[0,0,0],yaw:0,pitch:0,heat:12,signature:9,radiators:false,hull:100,
       ping:0,pingCooldown:0,throttle:0,collisionCooldown:0,decoyCharges:2,decoyCooldown:0},
-    relay,extraction,rocks,hunters:[newHunter('WARDEN 01',patrolA,0,0),newHunter('WARDEN 02',patrolB,0,1)],sensors:newSensors(),decoys:[],nextDecoy:1,
-    data:0,events:[],danger:0,noise:0,noiseOrigin:null};
+    relay:[...m.recon],uplink:m.uplink?[...m.uplink]:null,extraction:[...m.extraction],rocks,
+    hunters:m.patrols.map((path,i)=>newHunter('WARDEN 0'+(i+1),path,0,i)),sensors:newSensors(),decoys:[],nextDecoy:1,
+    data:0,transmitted:0,events:[],danger:0,noise:0,noiseOrigin:null,
+    stats:{peakSignature:9,peakHeat:12,trackedSeconds:0,scans:0,decoys:0,collisions:0,hits:0}};
 }
-export function objective(w){return w.stage==='RECON'?w.relay:w.extraction;}
+export {objective};
 export function start(w){if(w.status==='READY')w.status='RUNNING';return w;}
 function emit(w,type,extra={}){w.events.push({type,...extra});}
 export function step(w,input={},dt=CONFIG.step){
@@ -71,25 +57,40 @@ export function step(w,input={},dt=CONFIG.step){
   w.decoys=w.decoys.filter(d=>d.alive);
   updateSensors(w);
   w.danger=Math.max(0,...w.hunters.filter(h=>h.targetId==='player').map(h=>Math.max(h.confidence,h.lock)));
-  const target=objective(w),range=V.dist(s.p,target),speed=V.len(s.v);
-  if(w.stage==='RECON'){
-    if(range<CONFIG.relayRange&&speed<CONFIG.relaySpeed){
-      w.data=clamp(w.data+dt/CONFIG.downloadSeconds);w.message='Receiving encrypted reconnaissance data. Hold position.';
-      if(w.data>=1){w.stage='EXTRACT';w.message='Data secured. Reach the extraction corridor.';emit(w,'data');}
-    }else{
-      w.message=range<CONFIG.relayRange?'Reduce velocity to receive data.':'Approach the relay and slow below 22 m/s.';
-    }
-  }else{
-    w.message=range<CONFIG.extractRange?'Slow below 28 m/s to extract.':'Proceed to extraction. Avoid sustained burns in the open.';
-    if(range<CONFIG.extractRange&&speed<CONFIG.extractSpeed){w.status='WON';w.message='Extraction complete. Intelligence recovered.';emit(w,'win');}
-  }
+  // Hull failure takes precedence over arriving at the exit on the same tick.
   if(s.hull<=0){w.status='LOST';w.message='Hull integrity lost. Mission failed.';emit(w,'loss');}
+  else updateMission(w,dt);
+  const stats=w.stats;
+  stats.peakSignature=Math.max(stats.peakSignature,s.signature);stats.peakHeat=Math.max(stats.peakHeat,s.heat);
+  if(w.hunters.some(h=>h.state==='TRACK'&&h.targetId==='player'))stats.trackedSeconds+=dt;
+  for(const e of w.events){
+    const key={ping:'scans',decoy:'decoys',collision:'collisions',hit:'hits'}[e.type];
+    if(key)stats[key]++;
+  }
   return w;
+}
+// Sweep the hull along its actual velocity vector (not its nose). The warning
+// assumes no further thrust; a miss does not imply the future route is safe.
+export function collisionForecast(w,horizon=12){
+  const s=w.player,speed=V.len(s.v);
+  if(speed<.5)return null;
+  const dir=V.mul(s.v,1/speed);
+  let near=null;
+  for(const rock of w.rocks){
+    const delta=V.sub(rock.p,s.p),along=V.dot(delta,dir),radius=rock.r+2.8;
+    if(along<=0||along-radius>speed*horizon)continue;
+    const perpendicular2=Math.max(0,V.dot(delta,delta)-along*along);
+    if(perpendicular2>radius*radius)continue;
+    const distance=Math.max(0,along-Math.sqrt(radius*radius-perpendicular2));
+    if(distance>speed*horizon||near&&distance>=near.distance)continue;
+    near={distance,seconds:distance/speed,urgent:distance<=speed*speed/(2*CONFIG.brake)+speed*1.5};
+  }
+  return near;
 }
 export function telemetry(w){
   const s=w.player,t=objective(w),delta=V.sub(t,s.p),bearing=Math.atan2(delta[0],-delta[2]);
-  return {stage:w.stage,status:w.status,speed:V.len(s.v),range:V.len(delta),bearing:Math.atan2(Math.sin(bearing-s.yaw),Math.cos(bearing-s.yaw)),
-    vertical:delta[1],velocity:[...s.v],stoppingDistance:V.dot(s.v,s.v)/(2*CONFIG.brake),heat:s.heat,signature:s.signature,hull:s.hull,data:w.data,danger:w.danger,radiators:s.radiators,ping:s.pingCooldown,
+  return {missionId:w.missionId,objective:objectiveInfo(w),stage:w.stage,status:w.status,speed:V.len(s.v),range:V.len(delta),bearing:Math.atan2(Math.sin(bearing-s.yaw),Math.cos(bearing-s.yaw)),
+    vertical:delta[1],closingSpeed:V.dot(s.v,V.norm(delta)),velocity:[...s.v],stoppingDistance:V.dot(s.v,s.v)/(2*CONFIG.brake),heat:s.heat,signature:s.signature,hull:s.hull,data:w.data,danger:w.danger,radiators:s.radiators,ping:s.pingCooldown,
     cover:coverEstimate(w),contacts:contacts(w),sweep:w.sensors.sweep?.active?w.sensors.sweep.front:0,
-    decoys:s.decoyCharges,decoyCooldown:s.decoyCooldown,activeDecoys:w.decoys.length};
+    collision:collisionForecast(w),stats:{...w.stats},decoys:s.decoyCharges,decoyCooldown:s.decoyCooldown,activeDecoys:w.decoys.length};
 }

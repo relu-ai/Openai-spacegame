@@ -11,23 +11,22 @@
     <div class="readout"><label>SIGNATURE</label><b id="signature">9%</b><meter id="signature-meter" min="0" max="100" value="9"></meter></div>
     <div class="readout"><label>HULL</label><b id="hull">100%</b><meter id="hull-meter" min="0" max="100" value="100"></meter></div>
   </div>
-  <div class="bottom"><div id="prompt"></div><div id="systems"></div></div>
+  <div class="bottom"><div id="collision-warning" hidden></div><div id="prompt"></div><div id="systems"></div></div>
   <button id="pause" class="bare">PAUSE / HELP</button>
 </div>
 <section id="menu" class="overlay">
   <div class="panel">
-    <p class="kicker">OPERATION 01 / BLACK ICE</p>
+    <p class="kicker" id="briefing-kicker">OPERATION 01 / BLACK ICE</p>
     <h1>SILENT<br>VECTOR<span>.</span></h1>
     <p class="lead">A cold ship is a quiet ship.</p>
-    <p>Intercept a covert relay in a debris belt. Recover its intelligence and reach extraction without becoming a target.</p>
-    <div class="missionline"><span>01</span><div>Close on the relay. Slow to collect data.</div></div>
-    <div class="missionline"><span>02</span><div>Drift cold. Read bearings, scan selectively, and use rock cover or a thermal decoy.</div></div>
-    <div class="missionline"><span>03</span><div>Escape with the intelligence intact.</div></div>
-    <div class="actions"><button id="play" disabled>BEGIN DESKTOP MISSION</button><button id="vr" class="secondary" disabled>CHECKING VR...</button></div>
+    <label class="mission-picker" for="mission-select"><span>OPERATION</span><select id="mission-select"><option value="black-ice">01 / Black Ice</option><option value="ash-ledger">02 / Ash Ledger</option></select></label>
+    <p id="briefing-copy">Intercept a covert relay in a debris belt. Recover its intelligence and reach extraction without becoming a target.</p>
+    <ol id="briefing-steps" class="briefing-steps"><li>Close on the relay. Slow to collect data.</li><li>Drift cold. Read bearings, scan selectively, and use rock cover or a thermal decoy.</li><li>Escape with the intelligence intact.</li></ol>
+    <div class="actions"><button id="play" disabled>BEGIN DESKTOP MISSION</button><button id="vr" class="secondary" disabled>CHECKING VR...</button><button id="abort" class="secondary" hidden>ABORT TO OPERATIONS</button></div>
     <details><summary>Flight controls</summary><div class="controlgrid"><div><b>DESKTOP</b><p>W/S thrust &amp; reverse · A/D strafe<br>R/F vertical · Space brake<br>Arrow keys steer · Mouse drag look<br>Q radiators · E active scan · C decoy · Esc pause</p></div><div><b>QUEST</b><p>Right trigger thrust · Left trigger brake<br>Left stick strafe &amp; vertical<br>Right stick snap yaw · Right A scan<br>Left X radiators · Right grip decoy<br>B/Y restart after mission</p></div></div><div class="vr-options"><label>VR snap turn <select id="snap-angle"><option value="30">30°</option><option value="45">45°</option></select></label><label>VR rendering <select id="vr-quality"><option value="0.90">Performance</option><option value="1">Quality</option></select></label></div></details>
     <p id="loading" class="foot">Loading flight systems…</p>
   </div>
 </section>
-<section id="result" class="overlay" hidden><div class="panel"><p class="kicker" id="result-kicker">MISSION COMPLETE</p><h1 id="result-title">EXTRACTED.</h1><p id="result-copy"></p><button id="restart">FLY AGAIN</button><button id="exit-vr" class="secondary" hidden>EXIT VR</button></div></section>
+<section id="result" class="overlay" hidden><div class="panel"><p class="kicker" id="result-kicker">MISSION COMPLETE</p><h1 id="result-title">EXTRACTED.</h1><p id="result-copy"></p><dl id="debrief" class="debrief"></dl><div class="actions"><button id="restart">FLY AGAIN</button><button id="mission-menu" class="secondary">OPERATIONS</button><button id="exit-vr" class="secondary" hidden>EXIT VR</button></div></div></section>
 <script type="module" src="./src/main.mjs"></script>
 </body></html>

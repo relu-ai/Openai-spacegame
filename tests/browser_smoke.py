@@ -40,6 +40,33 @@ with sync_playwright() as p:
     assert page.locator("#menu").is_visible()
     page.locator("#play").click()
     assert not page.locator("#menu").is_visible()
+    # Return to operations, select the freight/optical scenario, and verify
+    # world selection, rendered mission labels, progress and result controls.
+    page.keyboard.press("Escape")
+    page.locator("#abort").click()
+    page.locator("#mission-select").select_option("ash-ledger")
+    assert "ASH LEDGER" in page.locator("#briefing-kicker").inner_text()
+    page.locator("#play").click()
+    assert page.evaluate("SilentVector.telemetry().missionId") == "ash-ledger"
+    assert "FREIGHTER" in page.locator("#mission").inner_text()
+    page.evaluate("""() => {
+      const w=SilentVector.getWorld();
+      w.player.v=[0,0,0];
+      w.player.p=[...w.relay]; w.data=.999;
+      SilentVector.step({},.1);
+    }""")
+    page.wait_for_function("document.querySelector('#mission').textContent.includes('UPLINK')")
+    page.evaluate("""() => {
+      const w=SilentVector.getWorld();
+      w.player.p=[...w.uplink]; w.player.heat=0; w.player.v=[0,0,0]; w.transmitted=.999;
+      SilentVector.step({},.1);
+      w.player.p=[...w.extraction]; SilentVector.step({},.1);
+    }""")
+    page.wait_for_function("!document.querySelector('#result').hidden")
+    assert page.locator("#result-title").inner_text() == "EXTRACTED."
+    assert page.locator("#debrief dd").count() == 6
+    page.locator("#mission-menu").click()
+    assert page.locator("#mission-select").is_enabled()
     assert not errors, errors
     browser.close()
-    print("Desktop launch, thrust, radiator toggle, scan, decoy, pause and resume passed.")
+    print("Desktop launch, thrust, radiator toggle, scan, decoy, pause/resume, operation selection and Ash Ledger stage/result UI passed.")
