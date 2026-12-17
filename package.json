@@ -14,7 +14,8 @@
     "sim:physics": "node tools/sim/physics.mjs",
     "sim:gforce": "node tools/sim/g-force.mjs",
     "test": "python3 tests/run.py",
-    "test:art": "node tests/art.mjs"
+    "test:art": "node tests/art.mjs",
+    "test:models": "python3 tests/models.py"
   },
   "dependencies": {
     "@fontsource/share-tech-mono": "^5.3.1",

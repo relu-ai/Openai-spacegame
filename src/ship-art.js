@@ -245,7 +245,8 @@ export function shipMaterial(nuke, player=false) {
   const U={
     uNuke:nuke,uA:{value:1},uS:{value:9},uT:{value:new T.Vector3(.45,.62,1)},
     uD:{value:new T.Vector3(1,0,0)},uAtlas:{value:atlas},
-    uHull:{value:1},uBurn:{value:0},uPlayer:{value:player?1:0}
+    uHull:{value:1},uBurn:{value:0},uPlayer:{value:player?1:0},
+    uKey:{value:new T.Vector3(.33,.82,.47)},uLight:{value:1}
   };
   return {U,material:new T.ShaderMaterial({
     uniforms:U,side:T.FrontSide,
@@ -260,7 +261,7 @@ export function shipMaterial(nuke, player=false) {
       }`,
     fragmentShader:`
       uniform vec4 uNuke;uniform float uA,uS,uHull,uBurn,uPlayer;
-      uniform sampler2D uAtlas;uniform vec3 uT,uD;
+      uniform sampler2D uAtlas;uniform vec3 uT,uD,uKey;uniform float uLight;
       varying vec3 wp,lp,vN,vTint;varying vec2 vUV;varying float vStyle;
       void main(){
         if(uA<.99&&fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)>uA)discard;
@@ -269,10 +270,10 @@ export function shipMaterial(nuke, player=false) {
         vec2 uv=clamp(vUV,.0,1.);
         vec2 texUV=vec2((style+(uv.x*30.+1.)/32.)/8.,(uv.y*30.+1.)/32.);
         float p=texture2D(uAtlas,texUV).r;
-        float key=max(0.,dot(n,normalize(vec3(.33,.82,.47))));
+        float key=max(0.,dot(n,normalize(uKey)));
         float fill=max(0.,dot(n,normalize(vec3(-.7,-.25,.63))));
         float shade=.45+.69*floor(key*4.+.5)/4.+.22*fill;
-        vec3 c=vTint*p*shade;
+        vec3 c=vTint*p*shade*uLight;
         // Crisp lit edges and subtle rim separation without flattening the silhouette.
         float rim=pow(1.-max(0.,dot(n,normalize(cameraPosition-wp))),3.);
         c+=vTint*rim*.075;

@@ -6,6 +6,17 @@ A stealth game in space for VR headsets, running in the browser. You fly a small
 
 It is a prototype, built to find out what makes the idea frightening and fun before any move to Unity.
 
+## Model inspector
+
+[Open the model inspector](https://relu-ai.github.io/Openai-spacegame/models.html).
+It is a separate desktop/mobile tool, not a new game mode. It renders the actual
+shared spacecraft and all nine asteroid meshes, including the original rock
+near/far LODs and scan line overlays. Orbit by dragging, zoom with scroll/pinch,
+or use the fixed camera views. Toggle textured, wireframe, clay and scan surface
+modes, adjust the key light, and preview player drive and hull wear. The rock
+material is boosted for inspection, not for gameplay. Each model has a stable
+asset ID and a copyable deep link for feedback.
+
 ## Visual revision — 17 December 2026
 
 This branch restores the original play-tested game from source commit
@@ -44,6 +55,7 @@ changed.
 - Original and revised `tools/sim/torpedo-return.mjs` outputs were identical.
 - Desktop WebGL page and both actual meshes were rendered and inspected
   in Chromium. No shader or page errors were observed in the smoke run.
+- Model inspector WebGL browser test: all eleven models, all rock LODs, deep links, camera controls, visual controls and mobile layout passed (`npm run test:models`).
 - Physical Quest headset feel and frame rate are **not yet verified**. The
   original survival scope and all stated limits below are intentionally retained.
 
@@ -129,10 +141,14 @@ WebXR needs `https` or `localhost`. To try a local build on a headset, forward t
 ## Project layout
 
 ```
-index.html            Built page, served by GitHub Pages. Do not edit by hand
+index.html            Built game, served by GitHub Pages. Do not edit by hand
+models.html           Built separate model inspector
 src/
   main.js             Rendering, input, sound, scanning and the frame loop
   ship-art.js         Original batched ship geometry and pixel-art surface atlas
+  asteroid-art.js     Shared original asteroid geometry/LOD and mineral shader
+  model-viewer.js     Separate model and material inspector
+  models.html         Inspector page template
   sim.js              Physics: ships, rocks, torpedoes, blasts, heat, line of sight, G
   enemy.js            The hunter: what it senses, decides and does
   page.html           Page shell that the build fills in
@@ -143,6 +159,7 @@ tests/
   harness.py          Emulated Quest 3 in Chromium
   run.py              The headset tests
   art.mjs             Geometry, atlas, and baseline integrity checks
+  models.py           Browser tests for all eleven assets and inspector controls
 ```
 
 `sim.js` and `enemy.js` never touch the screen, so whole fights can run in Node. They are also the parts worth carrying over to another engine.
@@ -214,7 +231,7 @@ If using a system Chromium, set `CHROMIUM_EXECUTABLE` to its executable path.
 
 ## Publishing
 
-GitHub Pages serves `index.html` from the `main` branch. Run `npm run build`, commit the result along with the source, and push. The site updates in a minute or two.
+GitHub Pages serves `index.html` from the `main` branch. Run `npm run build`, commit both generated HTML files along with the source, and push. The site updates in a minute or two.
 
 ## Known limits
 

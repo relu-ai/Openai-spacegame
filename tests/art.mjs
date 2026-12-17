@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { salvageGeometry, patrolGeometry, shipMaterial } from '../src/ship-art.js';
+import { asteroidShapes } from '../src/asteroid-art.js';
 
 function validate(build, limits) {
   const {g,e}=build(), {g:again,e:againEdges}=build();
@@ -47,4 +48,12 @@ for(const [path,sha] of [
  const blob=createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
  assert.equal(blob,sha,path+' must match the original play-tested baseline for this art pass');
 }
-console.log('Pixel atlas, bounded geometry and gameplay source integrity: passed.');
+const rocks=asteroidShapes();
+assert.equal(rocks.length,9);
+for(const rock of rocks){
+  assert.equal(rock.g.attributes.position.count/3,500);
+  assert.equal(rock.far.attributes.position.count/3,180);
+  assert.equal(rock.faces.length,500);
+  assert(rock.L.attributes.position.count>0);
+}
+console.log('Pixel atlas, bounded geometry, all nine asteroid LODs and gameplay source integrity: passed.');
