@@ -1,69 +1,161 @@
-// Original procedural designs; no external art assets.
+import {shipBlueprint,ringHullPositions} from './blueprints.mjs';
+// Bakes static, textureless components into one geometry per material. Ship
+// templates are constructed once; every mission reuses their GPU buffers.
+export function mergeStatic(T,source,name='batched'){
+  source.updateMatrixWorld(true);
+  const bins=new Map(), inverse=source.matrixWorld.clone().invert();
+  source.traverse(node=>{
+    if(!node.isMesh||Array.isArray(node.material))return;
+    const geo=node.geometry.index?node.geometry.toNonIndexed():node.geometry.clone();
+    geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,node.matrixWorld));
+    if(!geo.attributes.normal)geo.computeVertexNormals();
+    const material=node.material;
+    if(!bins.has(material))bins.set(material,{position:[],normal:[],length:0});
+    const bin=bins.get(material),p=geo.attributes.position.array,n=geo.attributes.normal.array;
+    bin.position.push(p);bin.normal.push(n);bin.length+=p.length;
+    // Typed arrays remain available after dispose; only GPU resources are released.
+    geo.dispose();
+  });
+  const out=new T.Group();out.name=name;
+  for(const [material,bin] of bins){
+    const positions=new Float32Array(bin.length),normals=new Float32Array(bin.length);
+    let offset=0;for(let i=0;i<bin.position.length;i++){positions.set(bin.position[i],offset);normals.set(bin.normal[i],offset);offset+=bin.position[i].length;}
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(positions,3));geo.setAttribute('normal',new T.BufferAttribute(normals,3));geo.computeBoundingSphere();geo.computeBoundingBox();
+    const m=new T.Mesh(geo,material);m.name=material.name;out.add(m);
+  }
+  return out;
+}
 export function createModels(T){
-  const mat=(color,metalness=.56,roughness=.72)=>new T.MeshStandardMaterial({color,metalness,roughness});
-  const steel=mat(0x63747b),dark=mat(0x26343d,.48),light=mat(0x9aaba9,.45),tank=mat(0x73776e,.35),copper=mat(0x9a6944,.65);
-  const glow=new T.MeshBasicMaterial({color:0xaad9ef}),amber=new T.MeshBasicMaterial({color:0xffb475}),black=new T.MeshBasicMaterial({color:0x101419});
-  const cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,12),ring=new T.TorusGeometry(1,.12,6,16);
-  function box(g,w,h,d,x,y,z,m){const v=new T.Mesh(cube,m);v.scale.set(w,h,d);v.position.set(x,y,z);g.add(v);return v}
-  function cylinder(g,r,h,x,y,z,m,zaxis=true){const v=new T.Mesh(cyl,m);v.scale.set(r,h,r);if(zaxis)v.rotation.x=Math.PI/2;v.position.set(x,y,z);g.add(v);return v}
-  function torus(g,r,x,y,z,m){const v=new T.Mesh(ring,m);v.scale.setScalar(r);v.position.set(x,y,z);g.add(v);return v}
+  function mat(name,color,metalness=.42,roughness=.68,extra={}){
+    const m=new T.MeshStandardMaterial({color,metalness,roughness,...extra});m.name=name;return m;
+  }
+  function basic(name,color){const m=new T.MeshBasicMaterial({color});m.name=name;return m;}
+  const materials={
+    hull:mat('hull',0x7d8989,.44,.71),armour:mat('armour',0x485962,.58,.66),frame:mat('frame',0x71818a,.56,.67),
+    tank:mat('tank',0x8c8c78,.32,.81),ceramic:mat('ceramic',0xa3a9a4,.24,.81),copper:mat('copper',0xb0845f,.66,.69),
+    radiator:mat('radiator',0x26383d,.31,.79),dark:mat('dark',0x111c23,.22,.88),
+    exhaust:basic('exhaust',0xa5d9f2),signal:basic('signal',0xf6c588),mark:basic('mark',0xc7a76a),
+    dish:mat('dish',0x929c9d,.44,.72,{side:T.DoubleSide}),
+  };
+  const cube=new T.BoxGeometry(1,1,1),unitRing=new T.TorusGeometry(1,.085,6,20);
+  const plumeGeo=new T.CylinderGeometry(1.35,.64,1,10,1,true);
+  const plumeMaterial=new T.MeshBasicMaterial({color:0x8fcde8,transparent:true,opacity:.03,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});plumeMaterial.name='plume';
+  const cache=new Map();
+  const cached=(key,fn)=>{if(!cache.has(key))cache.set(key,fn());return cache.get(key);};
+  function box(g,w,h,d,x,y,z,m){const v=new T.Mesh(cube,m);v.scale.set(w,h,d);v.position.set(x,y,z);g.add(v);return v;}
+  function beam(g,a,b,w,h,m){
+    const av=new T.Vector3(...a),bv=new T.Vector3(...b),v=box(g,w,h,av.distanceTo(bv),0,0,0,m);
+    v.position.copy(av.clone().add(bv).multiplyScalar(.5));v.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),bv.sub(av).normalize());return v;
+  }
+  function drawBlueprint(part,group){
+    const m=materials[part.material],d=part.dimensions;
+    if(part.kind==='beam'){beam(group,d[0],d[1],d[2],d[3],m);return;}
+    let geo,scale=[1,1,1],rot=part.rotation;
+    if(part.kind==='box'){geo=cube;scale=d;}
+    else if(part.kind==='ring'){geo=unitRing;scale=[d[0],d[0],d[0]];}
+    else if(part.kind==='cylinder'){
+      const [back,front,length,axis]=d,base=Math.max(back,front);
+      geo=cached('cylinder:'+back/base+':'+front/base,()=>new T.CylinderGeometry(back/base,front/base,1,12,1,false));
+      scale=[base,length,base];rot=axis==='z'?[Math.PI/2,0,0]:[0,0,0];
+    }else if(part.kind==='hull'){
+      const key='hull:'+JSON.stringify(d);
+      geo=cached(key,()=>{
+        const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(ringHullPositions(d),3));geometry.computeVertexNormals();return geometry;
+      });
+    }else if(part.kind==='dish'){
+      const [radius,depth]=d;
+      geo=cached('dish:'+depth/radius,()=>{
+        const points=Array.from({length:7},(_,i)=>new T.Vector2(i/6,(i/6)**2*depth/radius));
+        return new T.LatheGeometry(points,20);
+      });scale=[radius,radius,radius];
+    }else throw new Error('Unsupported model primitive: '+part.kind);
+    const mesh=new T.Mesh(geo,m);mesh.position.set(...part.p);mesh.scale.set(...scale);mesh.rotation.set(...rot);group.add(mesh);
+  }
+  const templates=new Map();
   function vessel(type='patrol'){
-    const g=new T.Group(),freight=type==='freight',relay=type==='relay';
-    if(relay){
-      cylinder(g,5.5,14,0,0,0,dark);cylinder(g,4.7,4,0,0,-9,steel);cylinder(g,3,5,0,0,9,light);torus(g,5.2,0,0,-5,copper);
-      for(const sign of [-1,1]){
-        box(g,15,.65,2.5,sign*11,0,0,steel);box(g,11,.35,7,sign*19,0,0,dark);
-        for(let i=0;i<6;i++)box(g,.24,.6,7.2,sign*(14.4+i*1.75),0,0,light);
-        box(g,.7,11,.7,sign*5,0,1,copper);box(g,3,.45,.45,sign*5,5.5,1,light);
+    if(!templates.has(type)){
+      const raw=new T.Group();for(const part of shipBlueprint(type)){
+        drawBlueprint(part,raw);
+        if(part.role==='engine glow'){const p=part.p,r=part.dimensions[0],mesh=new T.Mesh(plumeGeo,plumeMaterial);mesh.rotation.x=Math.PI/2;mesh.position.set(p[0],p[1],p[2]+r*2.1);mesh.scale.set(r*.66,r*4.2,r*.66);raw.add(mesh);}
       }
-      const dish=new T.Mesh(new T.SphereGeometry(5,16,8,0,Math.PI*2,0,Math.PI*.32),steel);dish.position.set(0,7,0);dish.rotation.x=.4;g.add(dish);cylinder(g,.35,6,0,6,0,light,false);
-      box(g,2.1,.4,3,0,4.8,-4,amber);return g;
+      templates.set(type,mergeStatic(T,raw,type));
     }
-    const length=freight?36:24;
-    box(g,4.2,3.2,length,0,0,0,dark);box(g,6.8,4.3,7.5,0,0,-length*.34,steel);box(g,4.1,2.7,4.4,0,0,-length*.54,light);
-    box(g,3.4,.25,2.8,0,2.29,-length*.38,black);box(g,1.2,.27,.9,0,2.45,-length*.41,amber);
-    for(const sign of [-1,1]){
-      // Engine bells, reaction-control pods, wrapped tanks and radiator banks.
-      cylinder(g,2.05,7,sign*3.5,0,length*.27,tank);cylinder(g,2.19,.85,sign*3.5,0,length*.47,steel);
-      cylinder(g,1.7,1.1,sign*3.5,0,length*.53,dark);cylinder(g,1.35,.25,sign*3.5,0,length*.59,glow);
-      torus(g,2.0,sign*3.5,0,length*.19,copper);torus(g,2.0,sign*3.5,0,length*.35,steel);
-      box(g,8,.8,1.5,sign*4.6,0,1.2,steel);
-      box(g,5.9,.38,8.2,sign*7.7,0,1.5,dark);
-      for(let i=0;i<5;i++)box(g,5.9,.52,.13,sign*7.7,.32,-2.3+i*1.85,light);
-      box(g,.5,.15,7.9,sign*10.55,.3,1.5,copper);box(g,1.3,1.4,2.6,sign*3.8,1.44,-length*.29,light);
-      cylinder(g,.4,.5,sign*3.8,2.28,-length*.29,black,false);
-      box(g,.2,2.4,.2,sign*2.3,3.3,-length*.38,light);
-      box(g,.25,.25,.25,sign*2.3,4.6,-length*.38,amber);
-    }
-    for(let z=-length*.15;z<length*.25;z+=2.5)box(g,4.4,3.6,.45,0,0,z,steel);
-    box(g,3.2,1.1,4,0,2.05,length*.18,light);box(g,1.9,.4,4.3,0,2.8,length*.18,dark);
-    if(freight)for(let n=0;n<4;n++)box(g,9,5,5,0,0,-6+n*5.5,tank);
-    return g;
+    const group=templates.get(type).clone(true),exhaust=group.getObjectByName('exhaust');
+    if(exhaust){exhaust.material=exhaust.material.clone();exhaust.userData.instanceMaterial=true;}
+    const plume=group.getObjectByName('plume');if(plume){plume.material=plume.material.clone();plume.userData.instanceMaterial=true;plume.visible=false;}
+    return group;
+  }
+  function setEngine(group,throttle=0){
+    const exhaust=group.getObjectByName('exhaust');
+    if(exhaust){const level=.22+.78*Math.min(1,Math.max(0,throttle));exhaust.material.color.setRGB(.40*level,.67*level,level);}
+    const plume=group.getObjectByName('plume');if(plume){plume.visible=throttle>.04;plume.material.opacity=.14*Math.min(1,Math.max(0,throttle));}
   }
   function cockpit(){
-    const g=new T.Group();
-    const panel=mat(0x202d32,.35,.8),trim=mat(0x58605f,.6),rubber=mat(0x11181b,.1);
-    const beam=(a,b,w,h,m)=>{const av=new T.Vector3(...a),bv=new T.Vector3(...b);let v=box(g,w,h,av.distanceTo(bv),0,0,0,m);v.position.copy(av.clone().add(bv).multiplyScalar(.5));v.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),bv.sub(av).normalize());};
-    // Seat-relative open forward viewport; structural spars are mostly peripheral.
-    box(g,3.4,.35,1.12,0,-1.04,-1.39,panel);box(g,2.9,.06,.64,0,-.85,-1.2,trim);
-    box(g,2.75,.20,.45,0,.98,-2.15,panel);
-    for(const sign of [-1,1]){
-      beam([sign*1.38,-.92,-1.85],[sign*1.46,1.02,-2.12],.13,.17,trim);
-      beam([sign*1.48,1.01,-2.12],[sign*1.7,1.1,.56],.16,.17,panel);
-      beam([sign*1.38,-.91,-1.8],[sign*1.64,-.8,.15],.2,.25,panel);
-      box(g,.28,.43,1.1,sign*1.3,-.74,-.47,rubber);
-      box(g,.2,.12,.7,sign*1.2,-.48,-.52,panel);
-      for(let n=0;n<4;n++)box(g,.045,.045,.07,sign*(1.13+n*.04),-.4,-.62,amber);
-      box(g,.34,.27,.65,sign*1.0,-.75,-1.43,panel);
-      box(g,.18,.11,.22,sign*1.0,-.57,-1.4,black);
+    // Local seated reference: fixed frames, dark nonreflective walls and
+    // controls preserve a stable reference even while the ship translates.
+    const g=new T.Group(),raw=new T.Group();
+    const panel=mat('flight deck',0x263238,.20,.83,{emissive:0x16252a,emissiveIntensity:.24});
+    const trim=mat('frames',0x687471,.33,.75),rubber=mat('soft touch',0x141c21,.05,.94);
+    const grille=mat('grilles',0x394952,.32,.86),back=mat('interior',0x303d41,.10,.9,{emissive:0x152126,emissiveIntensity:.24});
+    const caution=basic('caution',0x9f794f),edge=basic('instrument edge',0x526e6e);
+    // Slanted dash, side armrests, overhead bridge frame and pressure ribs.
+    box(raw,3.45,.31,1.22,0,-1.06,-1.35,panel);box(raw,3.10,.05,.70,0,-.88,-1.25,trim);
+    box(raw,2.75,.23,.44,0,1.04,-2.15,panel);box(raw,2.79,.045,.11,0,.91,-1.95,edge);
+    for(const s of [-1,1]){
+      beam(raw,[s*1.40,-.93,-1.88],[s*1.46,1.06,-2.15],.15,.19,trim);
+      beam(raw,[s*1.46,1.06,-2.15],[s*1.72,1.11,.75],.19,.22,panel);
+      beam(raw,[s*1.40,-.92,-1.88],[s*1.65,-.79,.40],.25,.22,panel);
+      beam(raw,[s*1.72,1.10,.65],[s*1.72,-1.02,.65],.16,.25,trim);
+      box(raw,.16,1.36,1.58,s*1.70,-.24,.10,back);
+      box(raw,.22,.52,1.48,s*1.34,-.78,-.17,rubber);
+      box(raw,.32,.14,.91,s*1.15,-.55,-.54,panel);
+      box(raw,.27,.26,.54,s*1.13,-.64,-1.21,grille);
+      for(let i=0;i<6;i++)box(raw,.24,.05,.055,s*1.13,-.48,-1.42+i*.077,trim);
+      // Upright handholds and compact throttle/translation controls.
+      beam(raw,[s*1.57,-.46,-.63],[s*1.57,.27,-.63],.07,.07,trim);
+      box(raw,.29,.12,.34,s*1.03,-.63,-.65,rubber);
+      beam(raw,[s*1.03,-.60,-.65],[s*1.03,-.38,-.77],.09,.09,trim);
+      box(raw,.16,.10,.24,s*1.03,-.38,-.77,rubber);
+      for(let i=0;i<3;i++)box(raw,.055,.05,.05,s*(1.06+i*.05),-.50,-.99,caution);
+      box(raw,.14,.08,.23,s*1.31,-.48,-.17,edge);
+      box(raw,.19,.33,.17,s*1.65,.51,.54,grille);
     }
+    // Visible cabin when looking back; harness behind eye position and floor.
+    box(raw,3.46,.16,3.0,0,-1.22,.02,back);box(raw,3.30,1.86,.17,0,-.12,1.52,back);
+    box(raw,.90,.96,.35,0,-.60,.64,rubber);box(raw,.73,.35,.31,0,.43,.65,rubber);
+    box(raw,.90,.18,.65,0,-.99,.14,rubber);
+    for(const s of [-1,1]){
+      box(raw,.36,1.0,.24,s*1.04,-.10,1.34,panel);box(raw,.25,.05,.3,s*1.04,.38,1.22,caution);
+      beam(raw,[s*.30,.37,.44],[s*.44,-.65,.53],.075,.055,caution);
+    }
+    box(raw,1.95,.10,.10,0,.84,1.35,trim);
+    g.add(mergeStatic(T,raw,'cockpit structure'));
+    // Panel surface and backing are in the same tilted local coordinate frame;
+    // the backing can never cut through the display.
+    const display=new T.Group();display.position.set(0,-.57,-1.62);display.rotation.x=-.16;g.add(display);
+    box(display,1.63,.89,.11,0,0,-.075,panel);
+    box(display,1.57,.055,.035,0,.413,0,trim);box(display,1.57,.055,.035,0,-.413,0,trim);
+    for(const s of [-1,1])box(display,.06,.83,.035,s*.785,0,0,trim);
     const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
-    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-    const screen=new T.Mesh(new T.PlaneGeometry(1.36,.68),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
-    screen.position.set(0,-.57,-1.65);screen.rotation.x=-.13;g.add(screen);
-    box(g,1.43,.75,.09,0,-.57,-1.71,panel);
-    const light1=new T.PointLight(0x8fbecd,2,3);light1.position.set(0,-.18,-1.25);g.add(light1);
-    return {group:g,canvas,texture};
+    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
+    const screen=new T.Mesh(new T.PlaneGeometry(1.50,.75),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,toneMapped:false}));
+    screen.position.z=.007;display.add(screen);
+    // One physical system strip, with individual emissive LEDs for readable
+    // status even when the pilot is looking away from the full tactical screen.
+    const strip=new T.Group();strip.position.set(0,-.81,-1.10);strip.rotation.x=-.71;g.add(strip);
+    box(strip,1.44,.24,.075,0,0,-.035,grille);
+    const label=document.createElement('canvas');label.width=768;label.height=96;
+    const lc=label.getContext('2d');lc.fillStyle='#182328';lc.fillRect(0,0,768,96);lc.font='600 30px monospace';lc.fillStyle='#adbec0';lc.textAlign='center';
+    for(const [i,t] of ['THRUST','RADIATOR','SCAN','DECOY','THREAT'].entries())lc.fillText(t,77+i*153.5,69);
+    const labelTex=new T.CanvasTexture(label);labelTex.colorSpace=T.SRGBColorSpace;
+    const face=new T.Mesh(new T.PlaneGeometry(1.40,.175),new T.MeshBasicMaterial({map:labelTex,toneMapped:false}));face.position.z=.007;strip.add(face);
+    const ledMaterials=[];
+    for(let i=0;i<5;i++){const led=basic('status '+i,0x314347);ledMaterials.push(led);box(strip,.19,.035,.012,-.56+i*.28,.068,.018,led);}
+    function updateStatus(state,throttle){
+      const colors=[throttle>.045?0x81cbd8:0x314347,state.radiators?0xe0a768:0x4c6865,state.ping>0?0xcd9a5e:0x71b0aa,state.decoys>0?0x82aeba:0x5b4b41,state.danger>.70?0xe57265:state.danger>.26?0xd6a26a:0x3c625e];
+      ledMaterials.forEach((m,i)=>m.color.setHex(colors[i]));
+    }
+    return {group:g,canvas,texture,updateStatus};
   }
-  return {vessel,cockpit};
+  return {vessel,cockpit,setEngine};
 }

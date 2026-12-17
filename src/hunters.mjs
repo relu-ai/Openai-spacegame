@@ -5,7 +5,7 @@ import {V,clamp,lineClear,approach} from './math.mjs';
 const PROBE_INTERVAL=.30;
 export function newHunter(name,path,offset,index){
   return {name,index,p:[...path[offset]],v:[0,0,0],path:path.map(v=>[...v]),waypoint:(offset+1)%path.length,
-    state:'PATROL',confidence:0,targetId:null,lastKnown:null,knownVelocity:[0,0,0],lastKnownTime:-100,nextProbe:0,
+    state:'PATROL',throttle:0,confidence:0,targetId:null,lastKnown:null,knownVelocity:[0,0,0],lastKnownTime:-100,nextProbe:0,
     searchReached:false,searchPhase:index*2.1,shotTimer:0,lock:0,flash:0,fireTarget:null,heardPing:-1};
 }
 export function launchDecoy(w){
@@ -121,14 +121,14 @@ export function updateHunter(w,h,dt){
   }else if(V.dist(h.p,target)<35){h.waypoint=(h.waypoint+1)%h.path.length;target=h.path[h.waypoint];}
   const speed=h.state==='TRACK'?50:h.state==='INVESTIGATE'?29:h.state==='SEARCH'?25:19;
   const desired=V.mul(avoid(h,target,w.rocks),speed);
-  h.v=approach(h.v,desired,dt*9);h.p=V.add(h.p,V.mul(h.v,dt));keepOutside(h,w.rocks);
+  const nextV=approach(h.v,desired,dt*9);h.throttle=dt>0?clamp(V.dist(nextV,h.v)/(dt*9)):0;h.v=nextV;h.p=V.add(h.p,V.mul(h.v,dt));keepOutside(h,w.rocks);
   h.shotTimer=Math.max(0,h.shotTimer-dt);h.flash=Math.max(0,h.flash-dt);
   const direct=obs&&h.targetId===obs.source.id&&lineClear(h.p,obs.source.p,w.rocks)&&V.dist(h.p,obs.source.p)<245;
   if(h.state==='TRACK'&&direct)h.lock=clamp(h.lock+dt*.40);
   else h.lock=clamp(h.lock-dt*.70);
   if(h.lock>=1&&h.shotTimer===0&&direct){
     h.shotTimer=1.85;h.flash=.17;h.fireTarget=[...obs.source.p];
-    if(obs.source.id==='player'){w.player.hull=Math.max(0,w.player.hull-16);w.events.push({type:'hit',name:h.name});}
+    if(obs.source.id==='player'){w.player.hull=Math.max(0,w.player.hull-16);const d=V.sub(h.p,w.player.p);w.events.push({type:'hit',name:h.name,bearing:Math.atan2(d[0],-d[2]),elevation:Math.atan2(d[1],Math.hypot(d[0],d[2]))});}
     else {obs.source.alive=false;h.confidence*=.45;h.lock=0;w.events.push({type:'decoyHit',name:h.name});}
   }
 }

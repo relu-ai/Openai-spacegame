@@ -27,9 +27,10 @@ export function updateSensors(w){
       if(dist>range||!lineClear(s.p,h.p,w.rocks))continue;
       const strength=clamp(1-dist/range),phase=w.time*1.9+i*4.1;
       const t=getTrack(w,h);
+      const measured=bearingMeasurement(s.p,h.p,strength,phase);
       if(!t.passive||w.time-t.passive.time>SENSOR.passiveMemory)
-        w.events.push({type:'contact',bearing:bearingMeasurement(s.p,h.p,strength,phase).bearing});
-      t.passive={...bearingMeasurement(s.p,h.p,strength,phase),strength,time:w.time};
+        w.events.push({type:'contact',bearing:measured.bearing,elevation:measured.elevation});
+      t.passive={...measured,strength,time:w.time};
     }
   }
   const sweep=sys.sweep;
@@ -47,7 +48,7 @@ export function updateSensors(w){
       const p=V.add(h.p,[Math.sin(phase)*uncertainty,Math.cos(phase*.7)*uncertainty*.65,Math.sin(phase*1.3)*uncertainty]);
       const t=getTrack(w,h);
       t.fix={p,time:w.time,uncertainty:uncertainty*1.6};
-      w.events.push({type:'echo',bearing:Math.atan2(p[0]-s.p[0],s.p[2]-p[2])});
+      const d=V.sub(p,s.p);w.events.push({type:'echo',bearing:Math.atan2(d[0],-d[2]),elevation:Math.atan2(d[1],Math.hypot(d[0],d[2]))});
     }
     if(progress>=SENSOR.range)sweep.active=false;
   }

@@ -4,6 +4,12 @@
 
 A small reconnaissance ship must cross a contested debris belt, recover intelligence from an isolated relay, then escape to an extraction corridor. Two autonomous patrol vessels investigate thermal emissions and active scans. Drift cold, use asteroid cover, and avoid prolonged exposure. Two disposable thermal decoys can break a pursuit long enough to manoeuvre away.
 
+## Spacecraft
+
+![Procedural spacecraft geometry preview](assets/ship-lineup.jpg)
+
+All five designs are original, built from equipment-driven low-poly hulls rather than imported assets. The recon courier has stowed radiators and heat sink bays; the twin-drive patrol has outriggers, open trusses and radiator banks; the tall sentinel has vertical radiator stacks and a sensor tower; the relay has a parabolic dish and power arrays; the freighter uses eight removable cargo cassettes. The first mission uses the courier in the briefing, the patrol and sentinel as hunters, and the relay as the objective. The freighter is ready for later missions. This image is an offline Blender geometry review, not a WebGL gameplay screenshot.
+
 ## Play
 
 The repository root is a static site. Once GitHub Pages is enabled with **Deploy from a branch → main → / (root)**, it can be played at https://relu-ai.github.io/Openai-spacegame/.
@@ -28,9 +34,11 @@ Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr
 | Active scan | E | Right A |
 | Radiators | Q | Left X |
 | Deploy thermal decoy | C | Right grip (squeeze) |
-| Pause/resume | Escape | Exit VR via system menu |
+| Pause/resume | Escape | System overlay pauses; exiting VR returns to paused desktop flight |
 | Restart | Fly again button | B or Y after mission |
 | Look around | Mouse drag steers vessel | Headset view, independent of craft yaw |
+
+In the flight controls menu, choose 30° or 45° VR snap turns and Performance (0.90 XR framebuffer scale) or Quality (1.0). Game controls remain seated-relative, with no artificial pitch/roll in VR. On returning from a hidden or blurred headset session, release triggers and sticks to re-arm movement. Controller haptics are optional and used only for meaningful alerts.
 
 ### Mission
 
@@ -54,10 +62,13 @@ Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr
 - `src/math.mjs` — common vector math and sphere occlusion.
 - `src/sensors.mjs` — passive bearings, finite-range active echoes, aging observations and contact-based masking estimates.
 - `src/hunters.mjs` — patrol, investigation, search, tracking, thermal decoys and collision-aware steering.
-- `src/models.mjs` — original procedural industrial spacecraft, relay and cockpit geometry.
+- `src/blueprints.mjs` — independent, testable original spacecraft layouts and faceted hull geometry.
+- `src/models.mjs` — Three.js geometry baking, ship templates, cockpit display/bezel and physical system strip.
+- `src/scene.mjs` — procedural environment, instanced asteroids and pooled/reused mission models.
+- `src/controls.mjs` — deterministic Quest/WebXR control mapping, snap turns and neutral re-arming.
 - `src/main.mjs` — Three.js scene, WebXR sessions and control mapping, desktop UI, canvas-texture cockpit instruments and loop.
-- `src/audio.mjs` — synthesised ship and event feedback using Web Audio, including directionally panned sensor signals.
-- `tests/sim.test.mjs` and `tests/stealth.test.mjs` — Node's native test runner.
+- `src/audio.mjs` — synthesised ship and event feedback using Web Audio, including HRTF spatial cue synthesis where supported, with stereo fallback and headset orientation.
+- `tests/*.test.mjs` — Node's native test runner for simulation, stealth, XR controls and blueprint geometry.
 - `tests/browser_smoke.py` — optional browser interaction smoke test.
 
 ## Tests and status
@@ -66,7 +77,7 @@ Open http://localhost:8000. The page loads pinned Three.js 0.170.0 from jsDelivr
 node --test tests/*.test.mjs
 ```
 
-19 simulation tests pass: initial mission physics and complete flight plus bearing-only passive sensing, finite-wave active fixes, occlusion, stale-contact expiry, non-omniscient search, decoy distraction/impact, hunter collision avoidance and stopping distance. All JavaScript modules pass syntax checks.
+29 tests pass: initial mission physics and complete flight, tactical sensing/hunter/decoy behaviour, original blueprint geometry validation, XR neutral re-arming and snap-turn/analog/edge mapping. All JavaScript modules pass syntax checks. The five ship layouts were also rendered and visually reviewed offline with Blender.
 
 The local Playwright browser smoke test could not start during the first development pass because Chromium's executable was missing; rendering and real Quest performance therefore remain unverified. Run the smoke test on a system with Chromium/Playwright installed (and the local server running):
 
@@ -76,10 +87,22 @@ python -m playwright install chromium
 python tests/browser_smoke.py
 ```
 
+## Rendering and performance
+
+The detailed spacecraft templates bake 48–101 component parts into 9–12 material groups per craft (plus a dynamic exhaust plume group where applicable). Mesh buffers are reused across mission restarts. Asteroids are rendered in five instanced batches rather than 52 separate meshes. The cockpit uses a tilted instrument panel, physical annunciator LEDs, stable seat-relative structures and internal system sounds. These are implemented optimisations, not measured Quest frame-rate claims.
+
+Optional offline geometry review (does not require WebGL):
+
+```sh
+node tools/export-blueprints.mjs > /tmp/silent-vector-ships.json
+blender -b -t 4 -P tools/render-blueprints.py -- /tmp/silent-vector-ships.json /tmp/silent-vector-previews
+python tools/compose-lineup.py /tmp/silent-vector-previews assets/ship-lineup.jpg
+```
+
 ## Known limitations / next passes
 
 - GitHub Pages publishing status is not yet verified; Pages may need enabling in repository settings.
 - Test immersive WebXR controller mapping and comfort on a real Quest. Desktop browser launch also still needs verification.
 - Hunter navigation, emission ranges, pulse propagation and weapons are stylised gameplay abstractions; expand balance and combat feedback after real playtests.
-- The first mission is one authored operational scenario. Improve objective variety, cockpit readability, industrial ship silhouettes, effect polish and VR performance. Directional sensor audio uses stereo panning; true positional audio is still outstanding.
+- The first mission is one authored operational scenario. Expand objective variety, balance, flight feedback and performance on physical Quest hardware. HRTF audio is implemented but needs real headset listening tests.
 - All geometry and procedural art are original. No external game or television assets are used.

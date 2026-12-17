@@ -1,4 +1,6 @@
-import {V,CONFIG,newWorld,start,step,objective,telemetry,rng,clamp} from './sim.mjs';
+import {V,CONFIG,newWorld,start,step,objective,telemetry,clamp} from './sim.mjs';
+import {createEnvironment,createWorldVisuals} from './scene.mjs';
+import {XRControls} from './controls.mjs';
 import {createModels} from './models.mjs';
 import {AudioSystem} from './audio.mjs';
 const $=id=>document.getElementById(id);
@@ -10,121 +12,76 @@ try{
 if(T){try{boot(T);}catch(err){$('loading').textContent='Unable to initialise WebGL: '+err.message;$('play').disabled=true;$('vr').disabled=true;$('vr').textContent='VR UNAVAILABLE';console.error(err);}}
 function boot(T){
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x05080e);
-  renderer.outputColorSpace=T.SRGBColorSpace;renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');renderer.xr.setFramebufferScaleFactor(1);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x05080e);
+  renderer.outputColorSpace=T.SRGBColorSpace;renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');renderer.xr.setFramebufferScaleFactor(.90);
   $('viewport').appendChild(renderer.domElement);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,innerWidth/innerHeight,.06,11500);
   const rig=new T.Group(),cockpitRig=new T.Group();scene.add(rig);rig.add(camera,cockpitRig);
-  scene.add(new T.HemisphereLight(0xc5dae7,0x25252d,1.15));
-  const sun=new T.DirectionalLight(0xffe2bd,2.65);sun.position.set(-500,300,-450);scene.add(sun);
-  const worldGroup=new T.Group();scene.add(worldGroup);
+  scene.add(new T.HemisphereLight(0xc5dae7,0x25252d,.95));
+  const sun=new T.DirectionalLight(0xffe2bd,2.45);sun.position.set(-500,300,-450);scene.add(sun);
   const models=createModels(T),cockpit=models.cockpit();cockpitRig.add(cockpit.group);
-  const rand=rng(4312),stars=new Float32Array(1900*3),colors=new Float32Array(stars.length);
-  for(let i=0;i<1900;i++){const z=rand()*2-1,a=rand()*Math.PI*2,r=8200,h=Math.sqrt(1-z*z);stars.set([r*h*Math.cos(a),r*z,r*h*Math.sin(a)],i*3);const b=.24+rand()*.65;colors.set([b,b*.96,b*(.88+rand()*.18)],i*3);}
-  const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.BufferAttribute(stars,3));starGeo.setAttribute('color',new T.BufferAttribute(colors,3));scene.add(new T.Points(starGeo,new T.PointsMaterial({size:3.7,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.8})));
-  const planet=new T.Mesh(new T.SphereGeometry(1020,38,24),new T.MeshStandardMaterial({color:0x687879,roughness:1,metalness:0}));planet.position.set(-3900,-1500,-4700);scene.add(planet);
-  const planetRing=new T.Mesh(new T.RingGeometry(1330,1960,80),new T.MeshBasicMaterial({color:0x8d9892,side:T.DoubleSide,transparent:true,opacity:.19}));planetRing.position.copy(planet.position);planetRing.rotation.set(1.1,.48,.15);scene.add(planetRing);
-  const audio=new AudioSystem(),rockGeo=[];
-  for(let n=0;n<5;n++){const geo=new T.IcosahedronGeometry(1,1),a=geo.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),s=.86+.13*Math.sin(x*17+n)*Math.cos(y*19+n)*Math.sin(z*13);a.setXYZ(i,x*s,y*s,z*s);}geo.computeVertexNormals();rockGeo.push(geo);}
-  const rockMats=[0x494c4e,0x5c5550,0x404a50,0x545c5b].map(color=>new T.MeshStandardMaterial({color,roughness:1,flatShading:true}));
-  let world=newWorld(),rockMeshes=[],hunterMeshes=[],relayMesh,extractMesh,marker,beamLines=[],decoyMeshes=new Map();
-  const decoyGeometry=new T.IcosahedronGeometry(1.2,0),decoyMaterial=new T.MeshBasicMaterial({color:0xd8ad77});
-  const relayMarkerMat=new T.MeshBasicMaterial({color:0x9bc9c8,transparent:true,opacity:.76});
-  const extractMarkerMat=new T.MeshBasicMaterial({color:0xe2bc7d,transparent:true,opacity:.85});
-  function buildWorld(){
-    worldGroup.clear();rockMeshes=[];hunterMeshes=[];beamLines=[];decoyMeshes.clear();
-    const random=rng(world.seed+99);
-    for(const [i,r] of world.rocks.entries()){
-      const m=new T.Mesh(rockGeo[i%rockGeo.length],rockMats[i%rockMats.length]);m.position.set(...r.p);m.scale.setScalar(r.r);
-      m.rotation.set(random()*6,random()*6,random()*6);worldGroup.add(m);rockMeshes.push(m);
-    }
-    relayMesh=models.vessel('relay');relayMesh.position.set(...world.relay);relayMesh.rotation.y=.45;worldGroup.add(relayMesh);
-    extractMesh=new T.Group();for(const s of [-1,1]){const t=new T.Mesh(new T.TorusGeometry(34,1.35,6,24),extractMarkerMat);t.position.z=s*13;extractMesh.add(t);}
-    extractMesh.position.set(...world.extraction);worldGroup.add(extractMesh);
-    for(const [i,h] of world.hunters.entries()){
-      const m=models.vessel('patrol');m.scale.setScalar(i===1?.87:1);m.position.set(...h.p);worldGroup.add(m);hunterMeshes.push(m);
-      const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3));
-      const beam=new T.Line(geometry,new T.LineBasicMaterial({color:0xffb38c,transparent:true,opacity:.85}));beam.frustumCulled=false;beam.visible=false;worldGroup.add(beam);beamLines.push(beam);
-    }
-    marker=new T.Group();const tor=new T.Mesh(new T.TorusGeometry(13,.35,5,4),relayMarkerMat);tor.rotation.z=Math.PI/4;marker.add(tor);
-    const tor2=new T.Mesh(new T.TorusGeometry(18,.13,4,36),relayMarkerMat);marker.add(tor2);worldGroup.add(marker);
-  }
-  buildWorld();
+  createEnvironment(T,scene);
+  const worldVisuals=createWorldVisuals(T,scene,models),audio=new AudioSystem(),xrControls=new XRControls();
+  let world=newWorld();worldVisuals.build(world);
+  const preview=models.vessel('recon');preview.position.set(world.player.p[0]+19,world.player.p[1]+2,world.player.p[2]-53);preview.rotation.set(.06,-.96,.12);scene.add(preview);
   const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
   for(const c of controllers){const mesh=new T.Mesh(new T.BoxGeometry(.075,.075,.16),new T.MeshStandardMaterial({color:0x677a7b,roughness:.8}));mesh.position.z=-.05;c.add(mesh);rig.add(c);c.visible=false;c.addEventListener('connected',()=>c.visible=true);c.addEventListener('disconnected',()=>c.visible=false);}
-  let mode='menu',paused=false,held=new Set(),edges={radiators:false,ping:false,decoy:false},mouseDX=0,mouseDY=0,drag=false,acc=0,last=0,snapReady=true,buttons=new Map(),lastHud=-1;
+  let mode='menu',paused=false,xrPaused=false,held=new Set(),edges={radiators:false,ping:false,decoy:false},mouseDX=0,mouseDY=0,drag=false,acc=0,last=0,lastHud=-1,lastAudioPose=-1;
   let pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};
-  const buttonEdge=(key,b)=>{const previous=buttons.get(key)||false;buttons.set(key,!!b);return !!b&&!previous;};
+  function clearInput(){held.clear();drag=false;mouseDX=mouseDY=0;pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};edges={radiators:false,ping:false,decoy:false};xrControls.reset();}
   const prevent=new Set(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   addEventListener('keydown',e=>{
+    if(e.code==='Escape'&&mode==='game'&&!renderer.xr.isPresenting){if(!e.repeat)togglePause();return;}
+    if(mode!=='game'||paused||renderer.xr.isPresenting||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName??''))return;
     if(prevent.has(e.code))e.preventDefault();held.add(e.code);if(e.repeat)return;
     if(e.code==='KeyQ')edges.radiators=true;if(e.code==='KeyE')edges.ping=true;if(e.code==='KeyC')edges.decoy=true;
-    if(e.code==='Escape'&&mode==='game'&&!renderer.xr.isPresenting)togglePause();
   });
   addEventListener('keyup',e=>held.delete(e.code));addEventListener('blur',()=>{held.clear();drag=false});
   renderer.domElement.addEventListener('pointerdown',e=>{if(mode!=='game'||paused||renderer.xr.isPresenting)return;drag=true;renderer.domElement.setPointerCapture(e.pointerId);});
   renderer.domElement.addEventListener('pointermove',e=>{if(drag){mouseDX+=e.movementX;mouseDY+=e.movementY;}});
   renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('pointercancel',()=>drag=false);
-  const dead=v=>Math.abs(v)<.16?0:v;
   function readInput(dt){
     const i={thrust:(held.has('KeyW')?1:0)-(held.has('KeyS')?1:0),strafe:(held.has('KeyD')?1:0)-(held.has('KeyA')?1:0),vertical:(held.has('KeyR')?1:0)-(held.has('KeyF')?1:0),brake:held.has('Space')?1:0,yaw:dt*1.04*((held.has('ArrowRight')?1:0)-(held.has('ArrowLeft')?1:0))+mouseDX*.0025,pitch:dt*.9*((held.has('ArrowUp')?1:0)-(held.has('ArrowDown')?1:0))-mouseDY*.0025,radiators:edges.radiators,ping:edges.ping,decoy:edges.decoy};
     mouseDX=mouseDY=0;edges.radiators=edges.ping=edges.decoy=false;
     if(renderer.xr.isPresenting){
-      i.yaw=i.pitch=0;
-      for(const source of renderer.xr.getSession()?.inputSources||[]){
-        const gp=source.gamepad;if(!gp)continue;
-        const hand=source.handedness,b=gp.buttons,ax=gp.axes,x=dead(ax[2]??ax[0]??0),y=dead(ax[3]??ax[1]??0);
-        if(hand==='right'){
-          i.thrust=b[0]?.value||0;
-          if(Math.abs(x)>.64&&snapReady){i.yaw=Math.sign(x)*Math.PI/6;snapReady=false;}
-          if(Math.abs(x)<.25)snapReady=true;
-          if(buttonEdge('rightA',b[4]?.pressed))i.ping=true;
-          if(buttonEdge('rightGrip',b[1]?.pressed))i.decoy=true;
-          if(buttonEdge('rightB',b[5]?.pressed)&&world.status!=='RUNNING')resetMission();
-        }else if(hand==='left'){
-          i.strafe=x;i.vertical=-y;i.brake=b[0]?.value||0;
-          if(buttonEdge('leftX',b[4]?.pressed))i.radiators=true;
-          if(buttonEdge('leftY',b[5]?.pressed)&&world.status!=='RUNNING')resetMission();
-        }
-      }
-    }return i;
+      const input=xrControls.read(renderer.xr.getSession()?.inputSources);
+      if(input.restart&&world.status!=='RUNNING')resetMission();
+      return input;
+    }
+    return i;
   }
   function resetMission(){
-    world=newWorld();buildWorld();start(world);mode='game';paused=false;lastHud=-1;acc=0;held.clear();pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};edges={radiators:false,ping:false,decoy:false};
+    world=newWorld();worldVisuals.build(world);start(world);mode='game';paused=false;xrPaused=false;lastHud=-1;acc=0;clearInput();
     $('menu').hidden=true;$('result').hidden=true;$('hud').hidden=renderer.xr.isPresenting;audio.start();updateVisual();
   }
   function togglePause(){
-    if(world.status!=='RUNNING')return;paused=!paused;held.clear();$('menu').hidden=!paused;$('hud').hidden=paused;
+    if(world.status!=='RUNNING')return;paused=!paused;clearInput();last=0;$('menu').hidden=!paused;$('hud').hidden=paused;
     $('play').textContent=paused?'RESUME MISSION':'BEGIN DESKTOP MISSION';if(paused)pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};
   }
   $('play').addEventListener('click',()=>{if(paused)togglePause();else resetMission();});
   $('pause').addEventListener('click',togglePause);$('restart').addEventListener('click',resetMission);
   $('exit-vr').addEventListener('click',()=>renderer.xr.getSession()?.end());
   const vr=$('vr');vr.addEventListener('click',async()=>{
-    audio.start();try{const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});await renderer.xr.setSession(session);}catch(e){$('loading').textContent='VR could not start: '+e.message;}
+    audio.start();try{
+      const scale=Number($('vr-quality').value)||.90;xrControls.snapDegrees=Number($('snap-angle').value)||30;renderer.xr.setFramebufferScaleFactor(scale);
+      const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+      session.addEventListener('visibilitychange',()=>{xrPaused=session.visibilityState!=='visible';clearInput();acc=0;last=0;});
+      await renderer.xr.setSession(session);
+      try{renderer.xr.setFoveation?.(scale<1 ? .60 : .35);}catch{}
+    }catch(e){$('loading').textContent='VR could not start: '+e.message;}
   });
   if(navigator.xr){navigator.xr.isSessionSupported('immersive-vr').then(s=>{vr.disabled=!s;vr.textContent=s?'ENTER VR':'VR NOT DETECTED';}).catch(()=>{vr.textContent='VR UNAVAILABLE';});}else vr.textContent='VR NOT DETECTED';
   renderer.xr.addEventListener('sessionstart',()=>{resetMission();$('hud').hidden=true;});
-  renderer.xr.addEventListener('sessionend',()=>{if(world.status==='RUNNING')$('hud').hidden=false;else $('result').hidden=false;});
-  $('loading').textContent='FLIGHT SYSTEMS READY  /  WebXR + desktop';
+  renderer.xr.addEventListener('sessionend',()=>{xrPaused=false;clearInput();last=0;acc=0;if(world.status==='RUNNING'){paused=true;$('menu').hidden=false;$('hud').hidden=true;$('play').textContent='RESUME MISSION';}else $('result').hidden=false;});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!renderer.xr.isPresenting&&mode==='game'&&!paused)togglePause();});
+  $('play').disabled=false;$('loading').textContent='FLIGHT SYSTEMS READY  /  WebXR + desktop';
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-  const tmp=new T.Vector3(),q=new T.Quaternion(),negativeZ=new T.Vector3(0,0,-1);
+  const headQ=new T.Quaternion(),headForward=new T.Vector3(),headUp=new T.Vector3();
   function updateVisual(){
+    cockpitRig.visible=mode!=='menu';preview.visible=mode==='menu';
     const s=world.player;rig.position.set(...s.p);rig.rotation.order='YXZ';rig.rotation.y=-s.yaw;rig.rotation.x=renderer.xr.isPresenting?0:s.pitch;
-    for(const [j,h] of world.hunters.entries()){
-      const m=hunterMeshes[j];m.position.set(...h.p);
-      if(V.len(h.v)>.1){tmp.set(...V.norm(h.v));q.setFromUnitVectors(negativeZ,tmp);m.quaternion.slerp(q,.12);}
-      const beam=beamLines[j];beam.visible=h.flash>0;if(beam.visible){const p=beam.geometry.attributes.position;p.setXYZ(0,...h.p);p.setXYZ(1,...(h.fireTarget??s.p));p.needsUpdate=true;}
-    }
-    for(const decoy of world.decoys){
-      if(!decoyMeshes.has(decoy.id)){const m=new T.Mesh(decoyGeometry,decoyMaterial);worldGroup.add(m);decoyMeshes.set(decoy.id,m);}
-      decoyMeshes.get(decoy.id).position.set(...decoy.p);
-    }
-    for(const [id,mesh] of decoyMeshes)if(!world.decoys.some(d=>d.id===id)){worldGroup.remove(mesh);decoyMeshes.delete(id);}
-    extractMesh.visible=world.stage==='EXTRACT';marker.position.set(...objective(world));
-    marker.quaternion.copy(camera.getWorldQuaternion(q));marker.scale.setScalar(clamp(V.dist(s.p,objective(world))/380,.85,2.25));marker.visible=world.status==='RUNNING';
-    relayMesh.rotation.y=.45+world.time*.012;
-    if(world.time-lastHud>.10||lastHud<0){lastHud=world.time;const d=telemetry(world);paintPanel(d);updateHUD(d);}
+    rig.updateMatrixWorld(true);worldVisuals.update(world,camera);
+    if(world.time-lastHud>.10||lastHud<0){lastHud=world.time;const d=telemetry(world);paintPanel(d);cockpit.updateStatus(d,s.throttle);updateHUD(d);}
     if((world.status==='WON'||world.status==='LOST')&&mode==='game'){
       mode='result';$('hud').hidden=true;$('menu').hidden=true;$('result').hidden=renderer.xr.isPresenting;
       $('result-kicker').textContent=world.status==='WON'?'OPERATION COMPLETE':'OPERATION FAILED';
@@ -194,16 +151,27 @@ function boot(T){
     c.fillStyle='#243a42';c.fillRect(24,432,976,56);const msg=d.status==='WON'?'MISSION COMPLETE — B/Y RESTART':d.status==='LOST'?'MISSION FAILED — B/Y RESTART':world.message.toUpperCase();text(msg.slice(0,66),38,467,23,d.status==='LOST'?'#ffb1a1':'#c4dcda');
     cockpit.texture.needsUpdate=true;
   }
+  function sendHaptics(events){
+    if(!renderer.xr.isPresenting||!events.length)return;
+    const strength=events.some(e=>e.type==='hit'||e.type==='collision') ? .40 : events.some(e=>e.type==='lock') ? .20 : events.some(e=>e.type==='decoy'||e.type==='data') ? .12 : 0;
+    if(!strength)return;
+    for(const source of renderer.xr.getSession()?.inputSources||[]){
+      try{const pulse=source.gamepad?.hapticActuators?.[0]?.pulse(strength,90);pulse?.catch?.(()=>{});}catch{}
+    }
+  }
   function loop(time){
     const dt=last?Math.min(.095,(time-last)/1000):0;last=time;
-    if(mode==='game'&&!paused&&world.status==='RUNNING'){
+    if(mode==='game'&&!paused&&!xrPaused&&world.status==='RUNNING'){
       const input=readInput(dt);acc+=dt;
       pending.yaw+=input.yaw;pending.pitch+=input.pitch;pending.ping ||= input.ping;pending.radiators ||= input.radiators;pending.decoy ||= input.decoy;
-      while(acc>=CONFIG.step&&world.status==='RUNNING'){const i={...input,...pending};step(world,i,CONFIG.step);audio.events(world.events,world.player.yaw);acc-=CONFIG.step;pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};}
-      audio.update(world.player.throttle,true);
-    }else{if(renderer.xr.isPresenting)readInput(dt);audio.update(0,false);}
+      while(acc>=CONFIG.step&&world.status==='RUNNING'){const i={...input,...pending};step(world,i,CONFIG.step);audio.events(world.events);sendHaptics(world.events);acc-=CONFIG.step;pending={yaw:0,pitch:0,radiators:false,ping:false,decoy:false};}
+      audio.update(world.player.throttle,true,world.danger,world.player.radiators);
+    }else{if(renderer.xr.isPresenting&&!xrPaused&&mode==='result')readInput(dt);audio.update(0,false);}
+    if(mode==='menu'){preview.rotation.y=-.96+Math.sin(time*.00016)*.32;models.setEngine(preview,.12);}
     updateVisual();renderer.render(scene,camera);
+    if(time-lastAudioPose>32){lastAudioPose=time;const view=renderer.xr.isPresenting?renderer.xr.getCamera():camera;view.getWorldQuaternion(headQ);headForward.set(0,0,-1).applyQuaternion(headQ);headUp.set(0,1,0).applyQuaternion(headQ);audio.listener(headForward.toArray(),headUp.toArray());}
   }
+  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;clearInput();audio.update(0,false);$('hud').hidden=true;$('menu').hidden=false;$('play').disabled=true;$('vr').disabled=true;$('loading').textContent='Graphics context lost. Reload to recover flight systems.';});
   renderer.setAnimationLoop(loop);
   // Deterministic read-only test hook, enabled explicitly on local/Pages test URLs.
   if(location.hash==='#test')window.SilentVector={getWorld:()=>world,telemetry:()=>telemetry(world),start:resetMission,step:(input,dt=CONFIG.step)=>step(world,input,dt),renderer};
