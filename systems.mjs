@@ -1,3 +1,4 @@
+import {offset,railSpeed} from './hull.mjs'
 import {v,up,axis,unit,diff,clamp,dist} from './dynamics.mjs'
 export const systems=['array','mount','drive','radiator','comms','reactor']
 export const titles={array:'Radar',mount:'Weapons',drive:'Drive',radiator:'Cooling',comms:'Link',reactor:'Reactor'}
@@ -20,23 +21,25 @@ export function impactSector(h,normal){
  return z>0?'starboard':'port'
 }
 const station={bow:'array',stern:'drive',port:'radiator',starboard:'comms',dorsal:'mount',ventral:'reactor'}
-export function aimOffset(part,nose){
- const {side,top}=basis(nose)
- return ({array:nose.clone(),drive:nose.clone().negate(),mount:top,radiator:side.negate(),comms:side})[part]?.multiplyScalar(.147)||v()
-}
-export function impact(h,normal,relative,type){
+export const aimOffset=offset
+export function impact(h,normal,relative,type,section=null){
  const panel=impactSector(h,normal),incidence=clamp(-normal.dot(unit(relative)),.25,1)
- const rail=type==='slug',energy=rail?clamp(relative.lengthSq()/20.25,.42,2.4):1.9
+ const rail=type==='slug',energy=rail?clamp(relative.lengthSq()/(railSpeed**2),.42,2.4):1.9
  const armour=h.plates[panel]
  let penetration=energy*incidence/(armour+.23)
  h.plates[panel]=Math.max(0,armour-energy*.7)
  let hull=rail?(penetration>1.16?2:penetration<.12?0:1):h.player?1:2
- let part=station[panel]
- if(penetration>1.5&&rail&&Math.abs(normal.dot(h.nose))>.82)part='reactor'
- h.sections[part]=Math.max(0,h.sections[part]-clamp(penetration*1.35,.26,1))
+ let part=section||station[panel]
+ if(!section&&penetration>1.5&&rail&&Math.abs(normal.dot(h.nose))>.82)part='reactor'
+ h.sections[part]=Math.max(0,h.sections[part]-clamp(penetration*1.35,section?.8:.26,1))
  h[part]=h.sections[part]>.22
  if(!h[part]&&part==='radiator')h.heat+=22
  if(!h[part]&&penetration>1.25&&!h.fire)h.fire={part,ttl:12}
+ if(section&&type==='slug'){
+ // An external module absorbs the first penetrating strike. It cannot act as permanent armour.
+ if(h.sections[part]>0||!h.disabled?.includes(part))hull=Math.min(1,hull)
+ if(!h[part]){h.disabled??=[];if(!h.disabled.includes(part))h.disabled.push(part)}
+ }
  h.hp-=hull
  return {part,panel,hull,penetration}
 }

@@ -1,6 +1,6 @@
 // Read-only review of player information. Snapshot the plot, never the hidden AI
 // or the RNG. Ring storage keeps three minutes at 4 Hz.
-import {Range} from './sim.mjs?v=2'
+import {Range} from './sim.mjs'
 const clone=x=>x?.clone()
 function state(h){
  const {hp,thrust,mode,heat,charge}=h

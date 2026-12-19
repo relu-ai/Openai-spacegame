@@ -54,12 +54,12 @@ export function enemyStep(a,e,dt){
  e.tubes--;e.next=time+(hard?12:17);e.heat+=10
  }
  if(hard&&fresh&&e.mount&&time>=e.ready&&e.rail>0&&k.quality>.48&&d<8){
- let dir=diff(k.p,e.p),u=diff(k.u,e.u),lead=intercept(dir,u,3.15)
+ let dir=diff(k.p,e.p),u=diff(k.u,e.u),lead=intercept(dir,u,8.4)
  if(lead<4&&!a.block(e.p,k.p)){
  let course=unit(dir.addScaledVector(u,lead))
  if(e.nose.dot(course)>.4){
  let fuzz=v(a.rand()-.5,a.rand()-.5,a.rand()-.5).multiplyScalar(.096)
- a.shots.push({p:e.p.clone(),u:e.u.clone().addScaledVector(unit(course.add(fuzz)),3.15),type:'slug',life:lead+.35,hostile:true,path:[]})
+ a.shots.push({p:e.p.clone(),u:e.u.clone().addScaledVector(unit(course.add(fuzz)),8.4),type:'slug',life:lead+.35,hostile:true,path:[]})
  e.ready=time+10;e.rail--;e.heat+=15
  a.log('Rail flash • change vector',e.tr.p,'alert')
  }}}

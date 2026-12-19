@@ -54,17 +54,17 @@ test('comms copying is delayed and independent',()=>{
 })
 test('actual rail projectiles inherit ship velocity',()=>{
  let r=exercise(0);r.lock(r.targets[0]);seconds(r,1.3);r.ship.u.set(.025,0,0)
- assert(r.shoot());eq(r.shots[0].u.distanceTo(r.ship.u),4.5)
+ assert(r.shoot());eq(r.shots[0].u.distanceTo(r.ship.u),12)
  assert(!r.shoot());assert.equal(r.ammo,19)
 })
 test('swept entry point, aspect armour, module placement',()=>{
  let x=v();eq(crossing(v(2,0,0),v(-2,0,0),x,x,1),.25)
  let p=equip(ship())
- let bow=impact(p,v(1,0,0),v(-4.5,0,0),'slug')
- let stern=impact(p,v(-1,0,0),v(4.5,0,0),'slug')
+ let bow=impact(p,v(1,0,0),v(-12,0,0),'slug')
+ let stern=impact(p,v(-1,0,0),v(12,0,0),'slug')
  assert.equal(bow.part,'array');assert.equal(stern.panel,'stern');assert(stern.hull>bow.hull)
  for(let [d,part] of [[v(0,1,0),'mount'],[v(0,0,-1),'radiator'],[v(0,0,1),'comms']]){
- let hit=impact(equip(ship()),d,d.clone().multiplyScalar(-4.5),'slug')
+ let hit=impact(equip(ship()),d,d.clone().multiplyScalar(-12),'slug')
  assert.equal(hit.part,part)
  }
 })
@@ -101,7 +101,7 @@ test('datalink loss, ballistic drift after motor exhaustion',()=>{
  let u=b.u.clone();seconds(r,.1);assert(!b.link&&u.equals(b.u))
 })
 test('defended target engages missiles independently',()=>{
- let r=exercise(3);r.lock(r.targets[0]);seconds(r,1);r.launch(null,2);seconds(r,4.5)
+ let r=exercise(3);r.lock(r.targets[0]);seconds(r,1);r.launch(null,2);seconds(r,12)
  assert.equal(r.tubes,3);assert(r.targets[0].pd.budget<18)
  assert(r.events.some(e=>e.text==='Missile shot down'))
 })

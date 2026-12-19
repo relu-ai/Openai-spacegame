@@ -1,3 +1,4 @@
+import {strike,exposed,seconds,railSpeed} from './hull.mjs'
 import {v,unit,diff,dist,clamp,turn,ship,H,move,preview,intercept,closest,crossing} from './dynamics.mjs'
 import {contact,observe,predict} from './contacts.mjs'
 import {equip,impact,aimOffset,tasks,recover,thermal,titles} from './systems.mjs'
@@ -44,7 +45,7 @@ export class Range{
  block(a,b,margin=0){return this.rocks.some(o=>dist(closest(a,b,o.p),o.p)<o.r+margin)}
  lock(e){
  if(!e||e.hp<=0)return
- this.selected=e;this.live=true;e.tr.sample=0;this.log('Tracking   /   T0'+e.id)
+ if(this.selected!==e)this.aim="centre";this.selected=e;this.live=true;e.tr.sample=0;this.log('Tracking   /   T0'+e.id)
  }
  order(mode,point){
  let h=this.ship
@@ -76,23 +77,24 @@ export class Range{
  this.ship.charge-=12;this.ship.heat+=12
  this.live=true;this.pulse=this.time+5;this.cool=this.time+13
  for(let e of this.targets)e.tr.sample=0
- this.observe();this.log('High power sweep   /   5 seconds',this.ship.p,'pulse')
+ this.observe();this.log('High power sweep   /   40 s',this.ship.p,'pulse')
  }
  sight(){
  let e=this.selected,h=this.ship
  if(!e)return {why:'Select an orange contact'}
  let k=e.tr,r=diff(k.p,h.p),u=diff(k.u,h.u)
+ if(this.aim!=='centre'&&k.quality<=.48)return {why:'Resolving component'}
  if(k.quality>.48)r.add(aimOffset(this.aim,k.nose))
- let t=intercept(r,u,4.5)
+ let t=intercept(r,u,railSpeed)
  if(!Number.isFinite(t)||t>5)return {why:'Out of range'}
  let point=r.clone().add(h.p).addScaledVector(k.u,t)
  let dir=unit(r.addScaledVector(u,t))
  let error=Math.sqrt(Math.max(0,k.variance+2*k.cov*t+k.velVariance*t*t))*2+.01*t
  let why=!h.mount?'Repair mount':h.hot||h.charge<8?'Cool down or recharge':
  k.mask||this.block(h.p,point)?'Rock masks gun':!k.seen||k.age>1.6?'Pulse or close range':
- h.nose.dot(dir)<-.5?'Outside arc • Face target':h.gun.angleTo(dir)>.055?'Turret slewing':
+ h.nose.dot(dir)<-.5?'Outside arc • Face target':h.gun.angleTo(dir)>(this.aim==='centre'?.022:.003)?'Turret slewing':
  this.gunHeat>80?'Barrel cooling':!this.ammo?'Magazine empty':''
- return {dir,point,t,error,why}
+ return {dir,point,t,error,why,clear:exposed(this.aim,dir,k.nose)}
  }
  shoot(){
  let f=this.sight()
@@ -100,8 +102,8 @@ export class Range{
  if(this.time<this.ready)return this.log('Cycling breech')
  let h=this.ship
  this.live=true;this.ammo--;this.ready=this.time+.72;this.gunHeat+=32;h.charge-=8;h.heat+=8
- let d=h.gun.clone().addScaledVector(v(this.rand()-.5,this.rand()-.5,this.rand()-.5),.005+(1-this.selected.tr.quality)*.02).normalize()
- this.shots.push({p:h.p.clone(),u:h.u.clone().addScaledVector(d,4.5),life:f.t+.55,type:'slug',path:[]})
+ let d=h.gun.clone().addScaledVector(v(this.rand()-.5,this.rand()-.5,this.rand()-.5),.002+(1-this.selected.tr.quality)*.009).normalize()
+ this.shots.push({p:h.p.clone(),u:h.u.clone().addScaledVector(d,railSpeed),life:f.t+.55,type:'slug',path:[]})
  this.log('Rail away',h.p,'shot')
  return true
  }
@@ -126,7 +128,7 @@ export class Range{
  if(!this.chaff)return this.log('Decoys spent')
  this.chaff--;let h=this.ship
  this.flares.push({p:h.p.clone(),u:h.u.clone().add(v(0,.68,.24)),decoy:true,life:4})
- this.log('Decoy live   /   4 seconds',h.p,'pulse')
+ this.log('Decoy live   /   32 s',h.p,'pulse')
  }
  guard(){this.pdc=!this.pdc;this.log(this.pdc?'Guard deploying':'Guard stowed')}
  fix(which){
@@ -136,19 +138,22 @@ export class Range{
  this.repair={part,end:this.time+(part==='fire'?3:6)};this.log('Repairing '+part)
  }else this.log('No work required')
  }
- hit(b,e,entry){
+ hit(b,e,entry,section){
  let point=b.old.clone().lerp(b.p,entry),centre=e.prev.clone().lerp(e.p,entry)
  let normal=unit(diff(point,centre))
- let result=impact(e,normal,diff(b.u,e.u),b.type)
+ let result=impact(e,normal,diff(b.u,e.u),b.type,section)
  if(e.player){
  this.stats.damage+=result.hull
  this.log(result.panel+' hit • '+titles[result.part]+' '+(e[result.part]?'damaged':'offline'),point,'alert')
  }else{
  this.hits++
+ e.report??={}
+ e.report[result.part]={health:e.sections[result.part],at:this.time}
+ this.lastHit={id:e.id,part:result.part,panel:result.panel}
  if(e.hp<=0){
  if(this.selected===e){this.selected=null;if(this.lockFace){this.ship.face=null;this.lockFace=false}}
  this.log('T0'+e.id+' destroyed',point,'kill')
- }else this.log('T0'+e.id+' • '+result.panel+' • '+titles[result.part],point,'hit')
+ }else this.log('T0'+e.id+' • '+result.panel+' • '+titles[result.part]+(!e[result.part]?' offline':''),point,'hit')
  }}
  advanceRounds(dt){
  for(let b of this.shots){
@@ -167,14 +172,15 @@ export class Range{
  if(b.hostile&&b.lure){
  let d=crossing(b.old,b.p,b.lure.prev,b.lure.p,.42)
  if(d<entry){entry=d;obj=b.lure}}
+ let section=null
  for(let e of b.hostile?[this.ship]:this.targets){
  if(e.hp<=0)continue
- let d=crossing(b.old,b.p,e.prev,e.p,b.type==='slug'?.24:.36)
- if(d<entry){entry=d;obj=e}}
+ let contact=b.type==='slug'?strike(b.old,b.p,e):{first:crossing(b.old,b.p,e.prev,e.p,.36)}
+ if(contact.first<entry){entry=contact.first;obj=e;section=contact.part}}
  if(obj){
  if(obj.decoy){this.defended++;this.log('Decoy took hit',b.p,'hit')}
  else if(obj.r)this.log('Rock impact',b.p,'hit')
- else this.hit(b,obj,entry)
+ else this.hit(b,obj,entry,section)
  return false}
  if(b.life<=0){if(!b.hostile)this.stats.miss++;this.log('Miss',b.p,'miss');return false}
  return true})

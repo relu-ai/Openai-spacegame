@@ -15,9 +15,9 @@ button:disabled{background:#1c3040;color:#bed4dd}b{color:#ff9845}
 @media(max-width:700px){footer{font-size:10px}header{font-size:15px}small{font-size:10px}button{padding:10px}}
 </style>
 <header><div><b>◢</b> SOUNDINGS<br><small>KEPLER　/　TACTICAL RANGE</small></div><button disabled id="enter">CHECKING VR</button></header>
-<footer><span>DRAG　Orbit　 /　 SCROLL　Zoom</span><span>SPACE　Orders　 /　 R　Centre</span></footer>
+<footer><span>DRAG　Pan　 /　 SCROLL　Zoom</span><span>SPACE　Orders　 /　 R　Centre</span></footer>
 <div id="notice">Starting range…</div>
 <script>onerror=m=>document.getElementById('notice').textContent=m;onunhandledrejection=e=>onerror(String(e.reason))</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
-<script type="module" src="./deck.mjs?v=2"></script>
+<script type="importmap">{"imports":{"./sim.mjs":"./sim.mjs?v=3","./systems.mjs":"./systems.mjs?v=3","./doctrine.mjs":"./doctrine.mjs?v=3","./analysis.mjs":"./analysis.mjs?v=3","three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module" src="./deck.mjs?v=3"></script>
 </html>
