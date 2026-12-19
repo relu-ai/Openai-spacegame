@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PASSAGE / Phobos</title>
+<title>PASSAGE / Firebreak</title>
 <style>
 body{margin:0;background:#03070c;color:#dae5e8;font:14px monospace;overflow:hidden}canvas{display:block}header{position:absolute;top:4%;left:4%;letter-spacing:5px;font:bold 20px system-ui}small{display:block;font:11px monospace;color:#feb46a;letter-spacing:2px;margin-top:6px}button{position:absolute;right:4%;top:4%;background:#ffa64e;border:none;padding:15px 20px;font:bold 14px monospace;cursor:pointer}button:disabled{background:#25343d;color:#abc}footer{position:absolute;bottom:2%;width:100%;text-align:center;color:#a7bbc6;font:12px monospace;pointer-events:none}#err{position:absolute;top:20%;left:10%;color:orange}
 </style>
-<header>PASSAGE<small>02 / FLIGHT LAB</small></header><button id="vr" disabled>CHECKING XR</button><footer>Right click · orders　 Drag · orbit　 Wheel · zoom　 Space · focus　 T · overlay</footer><div id="err"></div>
+<header>PASSAGE<small>03 / FIREBREAK</small></header><button id="vr" disabled>CHECKING XR</button><footer>Right click · orders　 Drag · orbit　 Wheel · zoom　 Space · focus　 T · overlay</footer><div id="err"></div>
 <script>onerror=m=>document.querySelector('#err').textContent=m;onunhandledrejection=e=>onerror(String(e.reason))</script>
 <script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
@@ -63,11 +63,11 @@ function panel(w,h,size,parent){
  o.renderOrder=10;return {o,c:c.getContext('2d'),tex}
 }
 function label(obj,col,str){
- let q=panel(384,64,.3,world);q.c.fillStyle=col;q.c.font='bold 31px monospace';q.c.textAlign='center';q.c.fillText(str,192,41);q.obj=obj;return q}
+ let q=panel(384,64,.34,world);q.c.fillStyle=col;q.c.font='bold 31px monospace';q.c.textAlign='center';q.c.fillText(str,192,41);q.obj=obj;return q}
 function tone(f=560){if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.connect(g);g.connect(audio.destination);g.gain.value=.035;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.13);o.start();o.stop(audio.currentTime+.14)}
-station.position.set(9,2,-4)
+station.position.set(10,3,2)
 moon.position.set(-25,1,-30)
-const tac=group(world),ray=new T.Raycaster(),A=.028,omega=1.25
+const tac=group(world),ray=new T.Raycaster(),A=.094,omega=1.25
 const beacons=[station]
 for(let [x,y,z] of [[-6,4,-7],[6,-3,6]]){
  let b=mesh(world,new T.OctahedronGeometry(1),orange,false);b.position.set(x,y,z);beacons.push(b)}
@@ -86,15 +86,15 @@ const drops=beacons.map(b=>{let l=line(tac,0x98836b);return l})
 const menu=panel(1200,640,.91,ui),status=panel(1560,164,1.16,ui)
 let audio,s,opened=false,plot=null,hover=-1,follow=true,history=[],held=null
 const grabs=new Set(),hands=[]
-let base,zoom=.06,menuKey='',statKey='',cursor=V()
+let base,zoom=.048,menuKey='',statKey='',cursor=V()
 const qFor=d=>new T.Quaternion().setFromUnitVectors(X,d.clone().normalize())
 function reset(){
  s={p:V(),v:V(),q:new T.Quaternion(),jobs:[],goal:null,speed:1,t:0,overlay:true}
- history=[V()];opened=false;plot=null;held=null;home()
+ startRange();history=[V()];opened=false;plot=null;held=null;home()
 }
 function home(){
  follow=true;space.position.set(0,.02,-1.45);space.rotation.set(.55,-.23,0,'YXZ')
- zoom=.06;world.position.copy(s.p).negate()
+ zoom=.048;world.position.copy(s.p).negate()
 }
 // A plan is a list of finite turns and constant-acceleration segments.
 // Preview and execution use the same endpoints. A redirect first cancels drift.
@@ -145,10 +145,152 @@ function advance(dt){
  }
  if(s.p.distanceTo(history.at(-1))>.16){history.push(s.p.clone());if(history.length>90)history.shift()}
 }
+// Qualification. Distances in km. All projectiles advance in the inertial frame.
+const drills=['CALIBRATION','CROSSING','BREAK COVER','HIGH PASS','WEAVE','REVERSAL']
+const drone=group(world),screen=group(world),bracket=group(world)
+box(drone,iron,0,0,0,1,.65,.65)
+for(let j of [-1,1]){
+ box(drone,orange,j*.8,0,0,.4,1.4,.35,false)
+ box(drone,white,j*.58,0,0,.25,.22,.25)}
+mesh(drone,new T.IcosahedronGeometry(.43,1),white,false)
+for(let i of [-1,1])for(let j of [-1,1]){
+ box(bracket,orange,i*.8,j,0,.42,.055,.04,false)
+ box(bracket,orange,i,j*.8,0,.055,.42,.04,false)}
+const screenBox=new T.Box3(V(3.5,-1.55,-3.55),V(4.5,1.55,-.45))
+screen.position.set(4,0,-2)
+box(screen,iron,0,0,0,1,3.1,3.1)
+for(let j of [-1,1])for(let i=-2;i<=2;i++){
+ box(screen,0x677781,.51*j,0,i*.6,.055,2.9,.46)
+ box(screen,orange,.55*j,1.3,i*.6,.06,.08,.36,false)}
+const lead=mesh(world,new T.OctahedronGeometry(1),ice,false);lead.material.wireframe=true
+const track=line(world,orange,true),drop=line(world,0xff8240),laser=line(world,ice)
+const round=mesh(world,new T.SphereGeometry(.08,10,8),white,false)
+const gimbal=group(world)
+box(gimbal,iron,0,0,0,.32,.32,.32)
+box(gimbal,white,.56,0,0,1.1,.1,.13)
+const splinters=Array.from({length:18},()=>{let o=mesh(world,new T.TetrahedronGeometry(.09),orange,false);o.userData.dir=V().randomDirection();return o})
+const tag=panel(768,120,.34,world)
+let best=0
+try{best=Number(localStorage.firebreakBest)||0}catch{}
+function startRange(){
+ Object.assign(s,{index:0,ammo:14,points:0,streak:0,age:0,lock:0,tracking:false,elapsed:0,live:false,wait:0,flash:0,notice:'',until:0})
+}
+function target(t=s.age){
+ switch(s.index){
+ case 0:return V(-5,2,-4)
+ case 1:return V(5*Math.sin(.45*t),1,-8)
+ case 2:return V(8,0,-4)
+ case 3:return V(-4,4+2*Math.sin(.7*t),3*Math.sin(.5*t))
+ case 4:return V(-1+3*Math.sin(.54*t),2+1.6*Math.cos(.52*t),-8)
+ default:return V(-3+3.5*Math.sin(.85*t),3+1.2*Math.cos(.5*t),-6)
+ }}
+function obstruct(a,b){
+ if(s.index!==2)return false
+ let v=b.clone().sub(a),len=v.length()
+ let hit=new T.Ray(a,v.normalize()).intersectBox(screenBox,V())
+ return screenBox.containsPoint(a)||!!hit&&hit.distanceTo(a)<=len
+}
+function solution(){
+ let p=target(),v=target(s.age+.001).sub(p).multiplyScalar(1000*s.lock)
+ let t=p.distanceTo(s.p)/5
+ for(let i=0;i<7;i++)t=p.clone().sub(s.p).addScaledVector(v.clone().sub(s.v),t).length()/5
+ return {point:p.addScaledVector(v,t),t}
+}
+function say(msg,sec=1.3){s.notice=msg;s.until=s.t+sec}
+function pulse(f,strength=.35){
+ tone(f)
+ try{active?.src?.gamepad?.hapticActuators?.[0]?.pulse(strength,70)}catch{}
+}
+function designate(){
+ if(s.wait||s.over)return
+ s.live=true;s.tracking=true;pulse(800)
+}
+function fire(){
+ if(s.over||s.wait||s.shell||!s.ammo)return
+ if(!s.tracking){designate();return}
+ let sol=solution()
+ if(obstruct(s.p,target())||obstruct(s.p,sol.point)){say('Screen blocks gun • Move to ALPHA');pulse(155);return}
+ let v=sol.point.clone().sub(s.p).addScaledVector(s.v,-sol.t).normalize().multiplyScalar(5).add(s.v)
+ s.shell={p:s.p.clone(),v,left:sol.t+.32}
+ s.ammo--;s.until=0;pulse(110,.85)
+}
+function result(){
+ s.over=true;s.tracking=false
+ s.points+=s.index===6?s.ammo*40+Math.max(0,Math.floor(800-s.elapsed*6)):0
+ best=Math.max(best,s.points)
+ try{localStorage.firebreakBest=best}catch{}
+ pulse(s.index===6?1100:160)
+}
+function rangeStep(dt){
+ if(s.over)return
+ advance(dt)
+ if(s.live)s.elapsed+=dt
+ s.flash=Math.max(0,s.flash-dt)
+ if(s.wait>0){
+ s.wait=Math.max(0,s.wait-dt)
+ if(!s.wait&&(s.index===6||!s.ammo))result()
+ return}
+ let old=target();s.age+=dt
+ if(s.tracking)s.lock=obstruct(s.p,target())?0:Math.min(1,s.lock+dt/.85)
+ let b=s.shell;if(!b)return
+ let from=b.p.clone();b.p.addScaledVector(b.v,dt);b.left-=dt
+ let rel=from.clone().sub(old),step=b.p.clone().sub(target()).sub(rel)
+ let dist=rel.clone().addScaledVector(step,clamp(-rel.dot(step)/Math.max(1e-9,step.lengthSq()),0,1)).length()
+ let block=obstruct(from,b.p)
+ if(dist<.46&&!block){
+ s.shell=null;s.burst=target();s.flash=1;s.streak++
+ let gain=100*s.streak+Math.floor(s.v.length()*120)
+ s.points+=gain;s.index++;s.wait=1.35;s.tracking=false;s.lock=0;s.age=0
+ say('HIT    +'+gain+'   /   Chain ×'+s.streak);pulse(980,.75)
+ }else if(b.left<=0||block){
+ s.shell=null;s.streak=0;say(block?'Screen impact':'Miss • watch the lead diamond');pulse(195)
+ if(!s.ammo)result()
+ }}
+function nearDrone(){
+ return !s.wait&&!s.over&&ray.ray.distanceToPoint(world.localToWorld(target()))<.085
+}
+let lastTag=''
+function uncertain(){
+ if(!s.tracking||s.lock<1)return false
+ // Distance from tangent estimated from recent changes of velocity.
+ let dv=target().addScaledVector(target(s.age-.1),-2).add(target(s.age-.2))
+ return dv.length()*50*solution().t**2>.46
+}
+function rangeDraw(){
+ screen.visible=s.index===2&&!s.over;let visible=!s.wait&&!s.over,p=target(),sol=solution(),masked=obstruct(s.p,p)
+ let hot=visible&&!opened&&!plot&&nearDrone()
+ if(r.xr.isPresenting&&visible&&!opened&&!plot&&!grabs.size){
+ for(let h of hands)if(h.src){
+ ray.setFromXRController(h)
+ let on=nearDrone();h.beam.material.color.setHex(on?ice:orange)
+ if(on)hot=true
+ }
+ }
+ drone.visible=bracket.visible=tag.o.visible=drop.visible=visible
+ drone.position.copy(p);drone.scale.setScalar(Math.max(.26,.032/zoom));drone.rotation.y=s.t*.6
+ bracket.position.copy(p);bracket.quaternion.copy(space.quaternion).invert()
+ bracket.scale.setScalar((.066-s.lock*.017)/zoom)
+ bracket.children[0].material.color.setHex(hot?white:orange)
+ for(let b of bracket.children)b.material.color.setHex(masked?red:hot?white:s.lock===1?ice:orange)
+ tag.o.position.copy(p).add(V(0,.107,0).applyQuaternion(bracket.quaternion).divideScalar(zoom))
+ tag.o.quaternion.copy(bracket.quaternion);tag.o.scale.setScalar(1/zoom)
+ let key=masked?'MASKED':s.shell?'IN FLIGHT':s.tracking?(s.lock===1?(uncertain()?'RISK  ':'FIRE  ')+sol.t.toFixed(1)+'s':'LOCK  '+Math.floor(s.lock*100)+'%'):hot?'DESIGNATE':'T0'+(s.index+1)+'   '+p.distanceTo(s.p).toFixed(1)+' km'
+ if(lastTag!==key){lastTag=key;let c=tag.c;c.clearRect(0,0,768,120);c.fillStyle='#081320ed';c.fillRect(50,0,668,120);c.fillStyle=masked?'#ff8761':'#fff0dc';c.font='bold 78px monospace';c.textAlign='center';c.fillText(key,384,88,640);tag.tex.needsUpdate=true}
+ path(drop,[p,V(p.x,s.p.y,p.z)])
+ track.visible=lead.visible=visible&&s.tracking&&!masked
+ if(track.visible){path(track,[s.p,sol.point]);lead.position.copy(sol.point);lead.scale.setScalar(.016/zoom)}
+ gimbal.position.copy(s.p).addScaledVector(Y.clone().applyQuaternion(s.q),tug.scale.x*.78)
+ gimbal.scale.copy(tug.scale);gimbal.quaternion.copy(s.tracking?qFor(sol.point.clone().sub(s.p)):s.q)
+ round.visible=laser.visible=!!s.shell
+ if(s.shell){round.position.copy(s.shell.p);round.scale.setScalar(.12/zoom);path(laser,[s.shell.p,s.shell.p.clone().addScaledVector(s.shell.v,-.27)])}
+ for(let o of splinters){o.visible=s.flash>0;if(o.visible){o.position.copy(s.burst).addScaledVector(o.userData.dir,(1-s.flash)*1.65);o.scale.setScalar(s.flash*1.5)}}
+}
+
 reset()
-const commands=['Move','Fly by','Face','Stop','Coast','Manual','Focus','Overview','Overlay','Clock','Reset','Close']
+const commands=['Move','Fly by','Face','Stop','Coast','Manual','Track','Fire','Overlay','Clock','Reset','Close']
 function toggle(){
  if(grabs.size)return
+ if(s.over){reset();return}
  if(plot){plot=null;opened=false}else opened=!opened
  held=null;tone()
 }
@@ -162,6 +304,8 @@ function action(k){
  else if(k==='Overlay')s.overlay=!s.overlay
  else if(k==='Clock')s.speed=s.speed===1?4:s.speed===4?0:1
  else if(k==='Reset')reset()
+ else if(k==='Track'){if(s.mode==='Manual')order('Coast');designate()}
+ else if(k==='Fire'){if(s.mode==='Manual')order('Coast');fire()}
 }
 function planePoint(){
  world.updateWorldMatrix(true,false)
@@ -192,6 +336,7 @@ function aim(){
  }}
 function press(h){
  if(grabs.size)return
+ if(s.over){reset();return}
  if(opened){let i=button();if(i>=0)action(commands[i]);else toggle();return}
  if(plot){
  aim();if(!plot.valid)return
@@ -200,7 +345,9 @@ function press(h){
  }else order(plot.mode,plot.target)
  return}
  if(s.mode==='Manual'){held=h||true;return}
- toggle()
+ if(s.tracking)fire()
+ else if(nearDrone())designate()
+ else toggle()
 }
 function paint(){
  let c=menu.c
@@ -208,7 +355,7 @@ function paint(){
  let mk=[hover,s.speed,s.overlay].join()
  if(opened&&mk!==menuKey){
  menuKey=mk;c.clearRect(0,0,1200,640);c.fillStyle='#08121bf7';c.fillRect(0,0,1200,640)
- c.textAlign='left';c.fillStyle='#ffae59';c.font='bold 38px monospace';c.fillText('01   /   KESTREL      •      FLIGHT ORDERS',32,69)
+ c.textAlign='left';c.fillStyle='#ffae59';c.font='bold 38px monospace';c.fillText('01   /   KESTREL      •      ORDERS',32,69)
  commands.forEach((k,i)=>{
  let x=i%3*400,y=114+Math.floor(i/3)*126
  c.fillStyle=i===hover?'#ffa34f':i<3?'#224358':'#162733';c.fillRect(x+7,y,386,115)
@@ -222,6 +369,20 @@ function paint(){
  opened?'Move stops at target  •  Fly by keeps speed  •  Face turns only':
  s.mode==='Manual'?'Aim + hold trigger to turn and thrust   /   A or X for orders':
  r.xr.isPresenting?'A/X Orders   B/Y Reset view   Two grips Orbit + zoom':'Right click for orders   /   Select Move to plot a course'
+ if(!plot&&!opened){
+ let control=r.xr.isPresenting?'A/X':'Right click'
+ info=(s.index+1)+' / 6   '+drills[s.index]+'   '+s.ammo+' RDS    '+s.points+' PTS   '+(s.speed?s.speed+'×':'II')
+ msg=s.wait||s.t<s.until?s.notice:s.mode==='Manual'?'Hold trigger to steer + burn   /   '+control+' orders':
+ s.shell?'Round away   /   '+s.shell.left.toFixed(1)+' s to reload':
+ obstruct(s.p,target())?control+' → Move → ALPHA   /   Clear the screen':
+ s.tracking?s.lock<1?'Tracking…  wait for cyan or risk a snapshot':uncertain()?'Turning • high miss risk   /   Close range or wait':'Trigger to fire    /    '+control+' orders':
+ 'Point at orange drone + trigger    /    '+control+' orders'
+ if(!s.wait&&!s.over&&s.p.distanceTo(target())*zoom>.85&&!s.tracking)msg='Zoom out • bring grips together   /   Track via orders'
+ if(!s.speed)msg=control+' → Time II to resume'
+ if(s.over){
+ info=(s.index===6?'QUALIFIED':'MAGAZINE EMPTY')+'   '+s.points+' PTS    BEST '+best
+ msg=s.index+'/6 hits   '+(14-s.ammo)+' rounds   '+Math.floor(s.elapsed)+' s   /   Trigger to retry'
+ }}
  let sk=info+msg
  if(sk!==statKey){
  statKey=sk;let c=status.c;c.clearRect(0,0,1560,164);c.fillStyle='#09151eee';c.fillRect(0,0,1560,164)
@@ -233,7 +394,7 @@ function paint(){
 const Q=()=>new T.Quaternion()
 function orbit(q,f=1){
  space.quaternion.premultiply(q).normalize()
- zoom=clamp(zoom*f,.005,3)
+ zoom=clamp(zoom*f,.005,2)
 }
 function grips(){
  if(grabs.size!==2){base=null;return}
@@ -300,7 +461,7 @@ r.domElement.onpointerdown=e=>{
  else drag=[e.clientX,e.clientY]
 }
 onpointermove=e=>{point(e);if(drag)orbit(Q().setFromEuler(new T.Euler(e.movementY*.006,e.movementX*.006,0)))}
-onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5)toggle();drag=null;held=null}
+onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){point(e);press(null)}drag=null;held=null}
 onwheel=e=>{if(plot?.stage)plot.trim-=e.deltaY*.0003/zoom;else orbit(Q(),Math.exp(-e.deltaY*.0015))}
 onkeydown=e=>{if(e.repeat)return;if(e.key==='Escape'||e.key==='m')toggle()
  if(e.code==='Space')home();if(e.key==='t')s.overlay=!s.overlay}
@@ -323,7 +484,7 @@ function draw(dt){
  if(xr)input(dt)
  else ray.setFromCamera(mouse,cam)
  ui.scale.setScalar(fit)
- menu.o.position.set(0,.02,-1)
+ menu.o.position.set(0,.02,-1.1)
  status.o.position.set(0,-.42,-1.07);status.o.rotation.x=-.34
  space.scale.setScalar(zoom);world.position.copy(s.p).negate()
  tug.position.copy(s.p);tug.quaternion.copy(s.q)
@@ -339,7 +500,7 @@ function draw(dt){
  }else for(let h of hands)h.beam.scale.z=1
  hover=opened?button():-1
  if(opened&&xr&&hover<0)for(let h of hands)if(h.src&&h!==active){ray.setFromXRController(h);let i=button();if(i>=0){hover=i;break}}
- let jobs=paint(),target=plot?.valid?plot.target:s.goal
+ rangeDraw();let jobs=paint(),target=plot?.valid?plot.target:s.goal
  tac.visible=s.overlay
  grid.position.copy(s.p)
  for(let o of rings)o.position.copy(s.p)
@@ -365,13 +526,23 @@ function draw(dt){
  l.o.quaternion.copy(space.quaternion).invert()
  l.o.position.copy(l.obj.position).add(V(0,l.obj===tug?.115:.065,0).applyQuaternion(l.o.quaternion).divideScalar(zoom))
  l.o.scale.setScalar(1/zoom)}
- r.render(scene,cam)
+ readout();r.render(scene,cam)
+}
+const nav=panel(1280,92,1.02,ui)
+nav.o.position.set(0,.417,-1.13);nav.o.rotation.x=.32
+let oldnav=''
+function readout(){
+ let txt=s.over?'FIREBREAK     /     RANGE REPORT':(s.jobs[0]?.name.toUpperCase()||(held?'BURN':s.v.length()>.001?'COAST':'HOLD'))+'    '+Math.round(s.v.length()*1000)+' m/s     '+(s.goal?s.goal.distanceTo(s.p).toFixed(1)+' km left':'Rings  2 · 5 · 10 km')+'     '+Math.floor(s.elapsed)+' s'
+ if(oldnav!==txt){oldnav=txt;let c=nav.c;c.clearRect(0,0,1280,92);c.fillStyle='#0a1722dc';c.fillRect(0,0,1280,92);c.fillStyle='#b8e8f7';c.textAlign='center';c.font='bold 40px monospace';c.fillText(txt,640,60,1230);nav.tex.needsUpdate=true}
 }
 let last=0
 r.setAnimationLoop(t=>{
  let dt=clamp((t-last)/1000,0,.1);last=t
- if(!plot&&!opened)advance(dt*s.speed)
+ if(!plot&&!opened){
+ let left=dt*s.speed
+ while(left>0){let h=Math.min(.016,left);rangeStep(h);left-=h}
+ }
  draw(dt)
 })
-if(location.search.includes('test'))window.test={get s(){return s},get zoom(){return zoom},get opened(){return opened},get plot(){return plot},get hover(){return hover},advance,order,plan,reset,action,hands,r,space,tug,world,beacons}
+if(location.search.includes('test'))window.test={get s(){return s},get zoom(){return zoom},get opened(){return opened},get plot(){return plot},get hover(){return hover},rangeStep,fire,designate,solution,obstruct,target,advance,order,plan,reset,action,hands,r,space,tug,world,beacons}
 </script></html>
