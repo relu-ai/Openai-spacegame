@@ -164,7 +164,7 @@ export class Range{
  decoy(){
  if(!this.chaff)return this.log('Decoys spent')
  this.chaff--;let h=this.ship
- this.flares.push({p:h.p.clone(),u:h.u.clone().add(v(0,1.45,.3)),life:4})
+ this.flares.push({p:h.p.clone(),u:h.u.clone().add(v(0,.68,.24)),life:4})
  this.log('Decoy live   /   4 seconds',h.p,'pulse')
  }
  guard(){this.pdc=!this.pdc;this.log(this.pdc?'Guard deploying':'Guard stowed')}

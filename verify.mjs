@@ -23,3 +23,6 @@ c=new Range(2);c.guard()
 for(let e of c.targets){c.lock(e);c.order('face',e.p);run(c,2);c.launch();run(c,6)}
 run(c,10);assert.equal(c.end,'Range clear')
 console.log('PASS: flight, intercept, masking, sweep, dogleg, defence, damage, repair and all three ranges')
+let l=new Range(2);l.live=true;run(l,11);l.decoy();run(l,4)
+assert.equal(l.defended,1);assert.equal(l.ship.hp,3)
+console.log('PASS: decoy seduction and intercept')

@@ -29,3 +29,16 @@ Reading used for design comparisons
 - https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Component_Damage
 - https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Damage_Control
 - https://medium.com/@reclowill/vr-ui-design-guide-52c5a6510386
+
+## Delivery and restart
+
+The served application is index.html, deck.mjs and sim.mjs. These are ES modules. No build step. The page imports Three.js 0.170.0 from jsDelivr. Serve over HTTPS for headsets or localhost for desktop. Use the root URL. Older repository build scripts belong to a different project and should not be run over this page.
+
+- Press A or X for orders. B or Y cancels a preview or restores the view. Grip with both controllers and spread to zoom, move together to rotate. Right stick rotates. Left stick scales or adjusts altitude.
+- A trigger on a track designates it. Once designated, another trigger over empty space fires. A trigger on the ship or status strip opens orders. Cyan HIGH and LOW diamonds issue quick movement orders. For arbitrary locations select Move, click the grid, lift and click again. Via point uses the same interaction. Face track keeps the nose pointing towards a track. Free nose restores drive alignment.
+- Desktop controls use right click or Space for orders. Drag to orbit and wheel to zoom. Left click selects or fires. R recentres. While plotting, use mouse movement or the wheel for height.
+- Select Ranges to abandon the current sortie. Retry starts fresh. A 3× clock returns to 1× on hostile launch. Pausing to plan does not affect the score.
+
+To validate from a fresh checkout in a separate directory, install three@0.170.0 and iwer@2.9.2 with npm install --no-save --package-lock=false. Run node verify.mjs. To test XR, install Python Playwright with Chromium, serve this directory using python3 -m http.server 8893 and run python3 quest.py in a second terminal. CHROMIUM can override the browser executable. The test injects an emulated headset and points the controllers using read-only scene coordinates. It never issues helm or fire orders directly to the simulation. The ?qa hook is only for local automation.
+
+Limitations: scripted training pilots, simplified armour zones, spherical occlusion proxies, one radar channel. The point defence mount spends a fixed burst on an eligible threat rather than integrating individual pellets. Known target stations are visible as surveyed markers even without radar. Final hardware checks require a Quest wearer.
