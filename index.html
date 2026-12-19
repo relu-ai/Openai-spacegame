@@ -3,7 +3,7 @@
 <style>
 body{margin:0;background:#03070c;color:#dae5e8;font:14px monospace;overflow:hidden}canvas{display:block}header{position:absolute;top:4%;left:4%;letter-spacing:5px;font:bold 20px system-ui}small{display:block;font:11px monospace;color:#feb46a;letter-spacing:2px;margin-top:6px}button{position:absolute;right:4%;top:4%;background:#ffa64e;border:none;padding:15px 20px;font:bold 14px monospace;cursor:pointer}button:disabled{background:#25343d;color:#abc}footer{position:absolute;bottom:2%;width:100%;text-align:center;color:#a7bbc6;font:12px monospace;pointer-events:none}#err{position:absolute;top:20%;left:10%;color:orange}
 </style>
-<header>PASSAGE<small>01 / PHOBOS TRANSIT</small></header><button id="vr" disabled>CHECKING XR</button><footer>Drag to orbit · wheel to scale · click to command</footer><div id="err"></div>
+<header>PASSAGE<small>02 / FLIGHT LAB</small></header><button id="vr" disabled>CHECKING XR</button><footer>Right click · orders　 Drag · orbit　 Wheel · zoom　 Space · focus　 T · overlay</footer><div id="err"></div>
 <script>onerror=m=>document.querySelector('#err').textContent=m;onunhandledrejection=e=>onerror(String(e.reason))</script>
 <script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
@@ -40,7 +40,7 @@ for(let i=0;i<a.count;i++){let {x,y,z}=V().fromBufferAttribute(a,i),f=1+.039*Mat
  a.setXYZ(i,x*f,y*f,z*f)}
 rock.computeVertexNormals()
 const moon=mesh(world,rock,0x857e76);moon.position.set(0,0,-30)
-const tug=group(world),enemy=group(world),station=group(world),pods=[]
+const tug=group(world),station=group(world),pods=[]
 function hull(g,c){
  box(g,iron,0,0,0,4,1,1);box(g,white,1.55,.1,0,1.25,1.2,1.3)
  box(g,c,0,.1,.87,2.2,1.3,.85)
@@ -51,15 +51,10 @@ function hull(g,c){
  box(g,0x547183,-.6,0,j*1.65,.86,.1,1.3)
  let p=box(g,white,.7,j*.5,0,.36,.55,.4);if(g===tug)pods.push(p)
  }}
-hull(tug,orange);hull(enemy,0xb34224);enemy.rotation.y=Math.PI
+hull(tug,orange)
 let flame=mesh(tug,new T.ConeGeometry(.6,3,12),ice,false);flame.rotation.z=Math.PI/2;flame.position.x=-3.5
 for(let j of [-1,1]){box(station,iron,1,0,j*3,1,1,6);box(station,0x577c97,1,0,j*5,3,.2,4)}
 box(station,white,1,0,0,2,3,3)
-const ring=mesh(station,new T.TorusGeometry(1.2,.12,8,40),ice,false);ring.rotation.y=Math.PI/2;ring.position.x=-.1
-const port=V(40,0,0),watch=V(0,0,-90)
-station.position.copy(port);enemy.position.copy(watch)
-const course=line(world,ice,true), sight=line(world,orange,true),trail=line(world,white),bolt=line(world,red), shot=line(world,orange)
-const torp=mesh(world,new T.SphereGeometry(.66),red,false)
 function panel(w,h,size,parent){
  let c=document.createElement('canvas');c.width=w;c.height=h
  let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
@@ -69,230 +64,314 @@ function panel(w,h,size,parent){
 }
 function label(obj,col,str){
  let q=panel(384,64,.3,world);q.c.fillStyle=col;q.c.font='bold 31px monospace';q.c.textAlign='center';q.c.fillText(str,192,41);q.obj=obj;return q}
-const labels=[label(tug,'#a8ecff','01  KESTREL'),label(station,'#fff','02  HAVEN'),label(enemy,'#ffab55','03  CUTTER'),label(moon,'#dacabd','PHOBOS'),label(torp,'#ff5444','▲ INBOUND')]
-const hud=panel(1200,420,1.04,ui),ctx=hud.c
-let s,zoom,focus,tab,hover=-1,buttons=[],audio,lastPaint='',grabs=new Map(),gripBase
 function tone(f=560){if(!audio)return;let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.connect(g);g.connect(audio.destination);g.gain.value=.035;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.13);o.start();o.stop(audio.currentTime+.14)}
-function note(msg){s.msg=msg;s.until=s.t+12;tone(340)}
-function frame(target=null,z=.018){
- focus=target;zoom=z;space.position.set(0,.06,-1.56);space.rotation.set(.38,-.22,0,'YXZ')
- if(s.dock)space.rotation.set(.18,1.26,0,'YXZ')
-}
+station.position.set(9,2,-4)
+moon.position.set(-25,1,-30)
+const tac=group(world),ray=new T.Raycaster(),A=.028,omega=1.25
+const beacons=[station]
+for(let [x,y,z] of [[-6,4,-7],[6,-3,6]]){
+ let b=mesh(world,new T.OctahedronGeometry(1),orange,false);b.position.set(x,y,z);beacons.push(b)}
+const labels=[tug,...beacons,moon].map((o,i)=>label(o,i?'#ffe0ba':'#99e7ff',['01   KESTREL','HAVEN','ALPHA   +4','BRAVO   −3','PHOBOS'][i]))
+const route=line(tac,orange),velocity=line(tac,ice),alt=line(tac,white),trail=line(tac,0x528694)
+const halo=mesh(tac,new T.TorusGeometry(1,.019,6,64),ice,false)
+halo.rotation.x=Math.PI/2
+const marker=mesh(tac,new T.OctahedronGeometry(1),orange,false);marker.material.wireframe=true
+const rings=[]
+for(let radius of [2,5,10,15,20]){
+ let o=line(tac,0x375360)
+ path(o,Array.from({length:129},(_,i)=>V(Math.cos(i*Math.PI/64)*radius,0,Math.sin(i*Math.PI/64)*radius)))
+ rings.push(o)}
+const grid=new T.GridHelper(40,20,0x425466,0x263a49);grid.material.transparent=true;grid.material.opacity=.44;tac.add(grid)
+const drops=beacons.map(b=>{let l=line(tac,0x98836b);return l})
+const menu=panel(1200,640,.91,ui),status=panel(1560,164,1.16,ui)
+let audio,s,opened=false,plot=null,hover=-1,follow=true,history=[],held=null
+const grabs=new Set(),hands=[]
+let base,zoom=.06,menuKey='',statKey='',cursor=V()
+const qFor=d=>new T.Quaternion().setFromUnitVectors(X,d.clone().normalize())
 function reset(){
- s={t:0,p:V(-40,0,0),v:V(.2,0,0),heat:15,battery:300,dark:false,restart:0,warp:0,angle:0,helm:'Coast',deploy:0,pdc:false,ammo:600,rail:24,missiles:6,integrity:2,lock:0,cd:0,flash:0,offset:0,seen:true,planned:true,until:0}
- tab='Helm';frame();s.path=[s.p.clone()];s.course=port.clone()
+ s={p:V(),v:V(),q:new T.Quaternion(),jobs:[],goal:null,speed:1,t:0,overlay:true}
+ history=[V()];opened=false;plot=null;held=null;home()
+}
+function home(){
+ follow=true;space.position.set(0,.02,-1.45);space.rotation.set(.55,-.23,0,'YXZ')
+ zoom=.06;world.position.copy(s.p).negate()
+}
+// A plan is a list of finite turns and constant-acceleration segments.
+// Preview and execution use the same endpoints. A redirect first cancels drift.
+function plan(mode,point){
+ let jobs=[],p=s.p.clone(),v=s.v.clone(),q=s.q.clone()
+ function seg(name,time,acc=V(),rot=q){
+ if(time<1e-7)return
+ let end=p.clone().addScaledVector(v,time).addScaledVector(acc,time*time/2)
+ jobs.push({name,time,age:0,p,v,q,acc,rot,end})
+ p=end;v=v.clone().addScaledVector(acc,time);q=rot
+ }
+ function face(dir){if(dir.lengthSq()<1e-12)return;let rot=qFor(dir);seg('Turning',q.angleTo(rot)/omega,V(),rot)}
+ if(mode==='Face'){face(point.clone().sub(p));return jobs}
+ if(mode==='Coast'||mode==='Manual')return jobs
+ if(v.length()>1e-6){
+ let back=v.clone().normalize().negate();face(back);seg('Stopping',v.length()/A,back.multiplyScalar(A))}
+ if(mode==='Stop')return jobs
+ let d=point.clone().sub(p),len=d.length()
+ if(len<.001)return jobs
+ d.normalize();face(d)
+ if(mode==='Fly by'){seg('Fly by',Math.sqrt(2*len/A),d.multiplyScalar(A));return jobs}
+ let reverse=qFor(d.clone().negate()),flip=q.angleTo(reverse)/omega
+ let t=(Math.sqrt(flip*flip+4*len/A)-flip)/2
+ seg('Accelerating',t,d.clone().multiplyScalar(A))
+ seg('Flipping',flip,V(),reverse)
+ seg('Braking',t,d.clone().multiplyScalar(-A))
+ return jobs
+}
+function order(mode,point){
+ s.jobs=plan(mode,point);s.goal=point?.clone();s.mode=mode;plot=null;opened=false;held=null;tone(720)
+}
+function advance(dt){
+ s.t+=dt
+ while(dt>1e-8){
+ let j=s.jobs[0]
+ if(!j){
+ if(held){
+ let dir=(held===true?ray.ray.direction.clone():V(0,0,-1).applyQuaternion(held.quaternion)).applyQuaternion(space.quaternion.clone().invert())
+ s.q.rotateTowards(qFor(dir),omega*dt)
+ }
+ let a=held?X.clone().applyQuaternion(s.q).multiplyScalar(A):V()
+ s.p.addScaledVector(s.v,dt).addScaledVector(a,dt*dt/2);s.v.addScaledVector(a,dt);break}
+ let h=Math.min(dt,j.time-j.age);j.age+=h;dt-=h
+ s.p.copy(j.p).addScaledVector(j.v,j.age).addScaledVector(j.acc,j.age*j.age/2)
+ s.v.copy(j.v).addScaledVector(j.acc,j.age)
+ s.q.copy(j.q).slerp(j.rot,j.age/j.time)
+ if(j.age>=j.time-1e-8){s.jobs.shift();if(!s.jobs.length){s.goal=null;tone(420)}}
+ }
+ if(s.p.distanceTo(history.at(-1))>.16){history.push(s.p.clone());if(history.length>90)history.shift()}
 }
 reset()
-// Coordinates in km, local inertial approximation over one crossing
-function covered(p){
- let d=p.clone().sub(watch),b=moon.position.clone().sub(watch)
- return b.addScaledVector(d,-clamp(b.dot(d)/d.lengthSq(),0,1)).length()<11.08
+const commands=['Move','Fly by','Face','Stop','Coast','Manual','Focus','Overview','Overlay','Clock','Reset','Close']
+function toggle(){
+ if(grabs.size)return
+ if(plot){plot=null;opened=false}else opened=!opened
+ held=null;tone()
 }
-function gravity(p){let d=moon.position.clone().sub(p);return d.multiplyScalar(.0007087/Math.max(1,d.length()**3))}
-function final(){
- s.dock=true;s.warp=0;s.offset=0;s.burn=false;s.helm='Manual';s.angle=0;s.p.set(39.98,.002,.001);s.v.set(0,0,0);s.drift=0;tab='Dock';frame(tug,24);note('Centre both rings, then hold approach speed below 0.3 m/s')
+function action(k){
+ opened=false;held=null;plot=null;tone()
+ if(['Move','Fly by','Face'].includes(k)){
+ plot={mode:k,origin:s.p.clone(),stage:0,target:s.p.clone(),valid:false};s.overlay=true
+ }else if(['Stop','Coast','Manual'].includes(k))order(k)
+ else if(k==='Overview')home()
+ else if(k==='Focus'){zoom=.28;follow=true;space.position.set(0,.02,-1.45);world.position.copy(s.p).negate()}
+ else if(k==='Overlay')s.overlay=!s.overlay
+ else if(k==='Clock')s.speed=s.speed===1?4:s.speed===4?0:1
+ else if(k==='Reset')reset()
 }
-function end(msg){s.end=msg;s.warp=0;tone(180)}
-function step(dt){
- if(s.end)return
- s.t+=dt;s.cd=Math.max(0,s.cd-dt);s.flash=Math.max(0,s.flash-dt)
- s.deploy=clamp(s.deploy+(s.pdc?dt:-dt),0,2)
- if(s.restart>0)s.restart=Math.max(0,s.restart-dt)
- if(s.dark){s.heat+=dt*.2;s.battery-=dt;if(s.battery<=0||s.heat>=90){s.dark=false;s.restart=12;note('Thermal limit • restarting')}}
- else{s.heat=Math.max(12,s.heat-dt*1.5);s.battery=Math.min(300,s.battery+dt*2)}
- if(s.dock){
- s.v.y*=Math.exp(-dt*1.6);s.v.z*=Math.exp(-dt*1.6);s.p.addScaledVector(s.v,dt)
- if(s.p.x>=40){if(Math.hypot(s.p.y,s.p.z)<.00035&&s.v.x<=.0003&&Math.hypot(s.v.y,s.v.z)<.0001)end('Docked   /   Controllers delivered   +3,200 CR')
- else{s.p.x=39.997;s.v.setScalar(0);note('Capture missed • realign and approach')}}
+function planePoint(){
+ world.updateWorldMatrix(true,false)
+ let local=ray.ray.clone().applyMatrix4(world.matrixWorld.clone().invert())
+ return local.intersectPlane(new T.Plane(Y,-(plot?.origin.y??s.p.y)),V())
+}
+function button(){
+ let h=ray.intersectObject(menu.o)[0];if(!h)return -1
+ let row=Math.floor(((1-h.uv.y)*640-114)/126)
+ return row>=0&&row<4?row*3+Math.floor(h.uv.x*3):-1
+}
+function aim(){
+ if(!plot)return
+ if(plot.stage===0){
+ let hit=ray.intersectObjects(beacons,true)[0]
+ if(!hit)for(let b of beacons){
+ let pos=b.getWorldPosition(V())
+ if(ray.ray.distanceToPoint(pos)<.045){hit={object:b};break}
+ }
+ let b=hit?.object;while(b&&b.parent!==world)b=b.parent
+ let p=b?b.position:planePoint()
+ plot.snap=!!b;plot.valid=!!p&&p.distanceTo(plot.origin)<120
+ if(plot.valid)plot.target.copy(p)
+ }else{
+ let h=plot.hand
+ let change=h? h.position.y-plot.start.y : (mouse.y-plot.start)*.7
+ plot.target.y=plot.origin.y+(Math.abs(change)<.015?0:change)/zoom+plot.trim
+ }}
+function press(h){
+ if(grabs.size)return
+ if(opened){let i=button();if(i>=0)action(commands[i]);else toggle();return}
+ if(plot){
+ aim();if(!plot.valid)return
+ if(!plot.stage&&!plot.snap){
+ plot.stage=1;plot.trim=0;plot.hand=h;plot.start=h?h.position.clone():mouse.y;tone(350)
+ }else order(plot.mode,plot.target)
  return}
- let dx=40-s.p.x,online=!s.dark&&!s.restart
- if(s.planned&&dx<=s.v.x*s.v.x/.01+Math.max(0,Math.PI-s.angle)*s.v.x/.24+.15&&s.helm!=='Brake'){
- s.helm='Brake';s.warp=1;note('Auto flip • braking burn queued')}
- let target=s.helm==='Brake'?Math.PI:s.helm==='Burn'?0:s.angle
- s.angle+=clamp(target-s.angle,-dt*.24,dt*.24)
- s.burn=online&&s.helm!=='Coast'&&Math.abs(s.angle-target)<.001
- if(s.burn){
- let acc=s.helm==='Brake'?-Math.min(.005,s.v.x**2/(2*Math.max(dx-.06,.001))):.005
- s.v.x=Math.max(0,s.v.x+acc*dt);s.heat+=dt*2.9
- if(s.heat>=90){s.helm='Coast';s.burn=false;note('Drive cooling')}}
- s.v.addScaledVector(gravity(s.p),dt)
- let aim=s.offset*Math.sin(Math.PI*clamp((s.p.x+16)/50,0,1))
- if(online){let ay=clamp((aim-s.p.y)*.003-s.v.y*.1,-.001,.001);s.v.y+=ay*dt;s.v.z-=clamp(s.v.z*.2+s.p.z*.01,-.001,.001)*dt}
- s.p.addScaledVector(s.v,dt)
- if(s.p.distanceTo(s.path.at(-1))>1)s.path.push(s.p.clone())
- let hidden=covered(s.p);s.seen=!hidden&&(!s.dark||s.heat>50)
- if(hidden&&!s.was){s.warp=1;note('Behind Phobos • change track or go dark')}
- if(hidden&&s.p.y>2)s.evaded=true;s.was=hidden
- if(s.seen&&s.integrity)s.lock+=dt*(s.burn?1.3:1)*(s.evaded ? .7 : 1)
- else if(hidden)s.lock=Math.max(0,s.lock-dt*(Math.abs(s.p.y)>1?1.8:.12))
- if(s.lock>=150&&s.integrity&&!s.inbound){
- s.inbound=watch.clone();s.lock=0;s.warp=1;tone(110);note('Missile inbound • deploy PDC');tab='Combat'}
- if(s.inbound){
- let d=s.p.clone().sub(s.inbound)
- s.inbound.addScaledVector(d.normalize(),dt*1.55)
- let dist=s.p.distanceTo(s.inbound)
- if(dist<6&&s.deploy>=2&&s.ammo>=60){s.ammo-=60;s.inbound=null;note('Intercept • 60 rounds expended')}
- else if(dist<.12)end('Kestrel lost   /   Missile impact')}
- if(s.out){
- s.out.addScaledVector(watch.clone().sub(s.out).normalize(),dt*2.2)
- if(s.out.distanceTo(watch)<.15){s.integrity=0;s.out=null;note('Cutter disabled')}}
- if(s.hit&&s.t>=s.hit){s.hit=0;s.integrity=Math.max(0,s.integrity-1);note(s.integrity?'Cutter damaged':'Cutter disabled')}
- if(s.p.distanceTo(port)<.101&&s.v.length()<.022&&!s.inbound)final()
- if(dx<-.15)end('Missed approach   /   Restart and brake earlier')
-}
-function power(){if(s.restart)return;s.dark=!s.dark;if(!s.dark)s.restart=12;note(s.dark?'Battery drift • thrust offline':'Drive ready in 12 seconds')}
-function fire(missile){
- if(s.dark||s.restart||covered(s.p)||!s.integrity)return note('No solution • check power and line of sight')
- if(missile){if(!s.missiles||s.out)return;s.missiles--;s.out=s.p.clone();note('Missile away')}
- else if(s.rail&&!s.cd){s.rail--;s.hit=s.t+s.p.distanceTo(watch)/6;s.cd=18;s.flash=1;s.lock+=35;note('Rail discharged • signature spike')}
-}
-function act(k){
- if(!k)return
- tone()
- if(['Helm','Combat','View','Guide','Dock'].includes(k))tab=k
- else if(k==='Restart')reset()
- else if(k==='Pause'||k==='Run')s.warp=s.warp?0:1
- else if(k==='Warp')s.warp=s.inbound?1:s.warp===5?25:s.warp===25?1:5
- else if(k==='Auto'){s.planned=true;s.helm='Coast';note('Auto brake armed')}
- else if(['Burn','Coast','Brake'].includes(k)){s.helm=k;s.planned=false}
- else if(k==='Dark'||k==='Wake')power()
- else if(k==='Divert'){s.offset=s.offset?0:5;note(s.offset?'High arc selected • keep reactor on for trim':'Direct route')}
- else if(k==='Deploy'||k==='Stow')s.pdc=!s.pdc
- else if(k==='Rail')fire(false)
- else if(k==='Missile')fire(true)
- else if(k==='Map')frame(s.dock?tug:null,s.dock?20:.018)
- else if(k==='Ship')frame(tug,s.dock?36:14)
- else if(k==='Port')frame(station,s.dock?24:.07)
- else if(k==='Practice'){reset();final()}
- else if(k==='Closer')zoom=Math.min(80,zoom*1.8)
- else if(k==='Wider')zoom=Math.max(.003,zoom/1.8)
- else if(k==='Centre')frame(tug,s.dock?24:.032)
- else if(k==='Stop')s.v.setScalar(0)
- else if(k==='Ahead'||k==='Back')s.v.x=clamp(s.v.x+(k==='Ahead'?1:-1)*.0001,-.0004,.0006)
- else if(k==='Up'||k==='Down')s.v.y+=(k==='Up'?1:-1)*.0008
- else if(k==='Left'||k==='Right')s.v.z+=(k==='Left'?1:-1)*.0008
- else if(k==='Fast')s.warp=s.warp===5?1:5
- lastPaint=''
+ if(s.mode==='Manual'){held=h||true;return}
+ toggle()
 }
 function paint(){
- const rows=s.end?[['Restart','Practice']]:[
- [s.warp?'Pause':'Run',s.dock?'Fast':'Warp',s.dock?'Dock':'Helm',s.dock?'Centre':'Combat','View','Guide'],
- {Helm:['Auto','Burn','Coast','Brake',s.dark?'Wake':'Dark','Divert'],Combat:[s.pdc?'Stow':'Deploy','Rail','Missile',s.dark?'Wake':'Dark','Ship','Map'],View:['Ship','Map','Port','Closer','Wider','Centre'],Guide:['Map','Ship','Practice','Restart'],Dock:['Left','Right','Up','Down','Ahead','Back','Stop']}[tab]]
- let msg=s.end||(tab==='Guide'?'Trigger selects  /  grip moves  /  two grips scale + rotate':
- s.dock?'Match Y and Z within 0.35 m  •  Ahead twice for 0.2 m/s':
- s.inbound?'INBOUND   '+s.p.distanceTo(s.inbound).toFixed(1)+' km   /   Deploy PDC now':
- s.t<s.until?s.msg:tab==='Combat'?'Lock at 100% triggers launch • deploy PDC before impact':
- s.t===0?'Deliver sealed cargo to Haven  /  Run → Warp → Divert behind Phobos':
- covered(s.p)?'In cover • Divert now to break prediction':s.dark?'Drifting • wake before 12 km to port':'Auto brake '+(s.planned?'armed':'OFF')+'   /   Watch cutter lock')
- let top=s.dock?'HAVEN   /   '+((40-s.p.x)*1000).toFixed(1)+' m   /   '+(s.v.x*1000).toFixed(2)+' m/s':
- 'KESTREL    '+(s.v.length()*1000).toFixed(0)+' m/s    '+s.p.distanceTo(port).toFixed(1)+' km    '+(s.burn?'BURN':s.helm.toUpperCase())
- let status=tab==='Guide'?'Practice jumps to docking   •   Restart resets cargo run':
- s.dock?'Y '+(s.p.y*1000).toFixed(2)+' m    Z '+(s.p.z*1000).toFixed(2)+' m    Up +Y    Left +Z':
- (s.dark?'BAT '+Math.floor(s.battery)+'s':s.restart?'BOOT '+Math.ceil(s.restart)+'s':'HEAT '+Math.floor(s.heat/0.9)+'%')+'   '+(!s.integrity?'DISABLED':covered(s.p)?'COVER':s.seen?'VISIBLE':'DARK')+' '+Math.floor(s.lock/1.5)+'%   PDC '+(s.deploy===2?'ON':s.pdc?'…':'OFF')+' '+s.ammo+'   R '+s.rail+'   M '+s.missiles
- let key=[rows,msg,top,status,hover,tab,s.warp].join('|');if(key===lastPaint)return;lastPaint=key
- ctx.clearRect(0,0,1200,420);ctx.fillStyle='#08121bee';ctx.fillRect(0,0,1200,420)
- const amber='#ffab57',pale='#e2edf2'
- function txt(str,x,y,size,c=pale){ctx.font='bold '+size+'px monospace';ctx.fillStyle=c;ctx.fillText(str,x,y,x===30?1140:1190)}
- ctx.fillStyle=amber;ctx.fillRect(0,0,9,180)
- txt(top,30,50,38);txt(s.warp?s.warp+'×':'PAUSED',1010,50,37,amber)
- txt(status,30,108,32,'#a9d9e7');txt(msg,30,164,29,s.inbound?'#ff6149':amber)
- buttons=[]
- rows.forEach((row,i)=>row.forEach((k,j)=>{
- let w=1180/row.length,x=j*w+10,y=192+i*111,sel=k===tab||k===s.helm&&!s.planned||k==='Auto'&&s.planned||k==='Divert'&&s.offset
- let hot=buttons.length===hover;buttons.push({x,y,w:w-7,k})
- ctx.fillStyle=hot?amber:sel?'#335365':'#1a2b38';ctx.fillRect(x,y,w-7,100)
- ctx.textAlign='center';txt(k,x+w/2-4,y+63,34,hot?'#111822':k==='Run'?amber:pale);ctx.textAlign='left'
- }))
- hud.tex.needsUpdate=true
+ let c=menu.c
+ menu.o.visible=opened
+ let mk=[hover,s.speed,s.overlay].join()
+ if(opened&&mk!==menuKey){
+ menuKey=mk;c.clearRect(0,0,1200,640);c.fillStyle='#08121bf7';c.fillRect(0,0,1200,640)
+ c.textAlign='left';c.fillStyle='#ffae59';c.font='bold 38px monospace';c.fillText('01   /   KESTREL      •      FLIGHT ORDERS',32,69)
+ commands.forEach((k,i)=>{
+ let x=i%3*400,y=114+Math.floor(i/3)*126
+ c.fillStyle=i===hover?'#ffa34f':i<3?'#224358':'#162733';c.fillRect(x+7,y,386,115)
+ c.fillStyle=i===hover?'#101a22':'#e1edf2';c.textAlign='center';c.font='bold 43px monospace'
+ c.fillText(k==='Clock'?'Time  '+(s.speed?s.speed+'×':'II'):k==='Overlay'?'Plot '+(s.overlay?'ON':'OFF'):k,x+200,y+71)})
+ menu.tex.needsUpdate=true}
+ let jobs=plot?.valid?plan(plot.mode,plot.target):s.jobs
+ let eta=jobs.reduce((v,j)=>v+j.time-j.age,0)
+ let info=opened||plot?'PLANNING   /   TIME HELD    '+(plot?.valid?plot.target.distanceTo(s.p).toFixed(2)+' km    '+eta.toFixed(1)+' s':'KESTREL'):(s.speed?s.speed+'×':'PAUSED')+'    '+(s.v.length()*1000).toFixed(0)+' m/s    '+(s.jobs[0]?.name||(held?'Thrust':s.v.length()>.0001?'Drifting':'Holding'))+'    '+(eta?'ETA '+eta.toFixed(1)+' s':'')+'    '+(follow?'FOLLOW':'FREE')
+ let msg=plot?(plot.mode+'  /  '+(!plot.valid?'Point at grid':plot.stage?'Lift or L stick • confirm':plot.snap?'Trigger to confirm beacon':'Trigger sets range')+'   ΔY '+(plot.target.y-plot.origin.y).toFixed(1)+' km'):
+ opened?'Move stops at target  •  Fly by keeps speed  •  Face turns only':
+ s.mode==='Manual'?'Aim + hold trigger to turn and thrust   /   A or X for orders':
+ r.xr.isPresenting?'A/X Orders   B/Y Reset view   Two grips Orbit + zoom':'Right click for orders   /   Select Move to plot a course'
+ let sk=info+msg
+ if(sk!==statKey){
+ statKey=sk;let c=status.c;c.clearRect(0,0,1560,164);c.fillStyle='#09151eee';c.fillRect(0,0,1560,164)
+ c.fillStyle='#ffa752';c.fillRect(0,0,8,164);c.font='bold 44px monospace';c.fillText(info,33,61,1490)
+ c.fillStyle='#d5e6ed';c.font='38px monospace';c.fillText(msg,33,131,1490);status.tex.needsUpdate=true}
+ return jobs
 }
-const ray=new T.Raycaster(),hands=[]
-function pick(){
- let h=ray.intersectObject(hud.o,false)[0]
- if(h){let x=h.uv.x*1200,y=(1-h.uv.y)*420;return buttons.findIndex(b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+100)}
- return -1
+// Ship-centred manipulation adapted from relu-ai/Vrspacegame.
+const Q=()=>new T.Quaternion()
+function orbit(q,f=1){
+ space.quaternion.premultiply(q).normalize()
+ zoom=clamp(zoom*f,.005,3)
 }
-function click(){
- if(grabs.size)return
- let i=pick();if(i>=0){act(buttons[i].k);paint();return}
- let h=ray.intersectObjects([tug,enemy,station,moon],true)[0]
- if(h){let obj=h.object;while(obj.parent!==world)obj=obj.parent
- if(s.dock){frame(tug,24);tab='Dock';return}
- frame(obj,obj===moon ? .045 : .078);tab=obj===enemy?'Combat':obj===station?'View':'Helm'}
+function grips(){
+ if(grabs.size!==2){base=null;return}
+ let [a,b]=[...grabs].map(h=>h.grip.visible?h.grip:h)
+ let d=b.position.clone().sub(a.position),mid=a.position.clone().lerp(b.position,.5)
+ let next={d,mid,qa:a.quaternion.clone(),qb:b.quaternion.clone()}
+ if(base&&d.length()>.04&&base.d.length()>.04){
+ let axis=d.clone().normalize()
+ function twist(old,cur){
+ let q=cur.clone().multiply(old.clone().invert())
+ let sign=q.w<0?-1:1
+ return 2*Math.atan2(sign*V(q.x,q.y,q.z).dot(axis),Math.abs(q.w))}
+ let q=Q().setFromAxisAngle(axis,.4*(twist(base.qa,a.quaternion)+twist(base.qb,b.quaternion)))
+ q.multiply(Q().setFromUnitVectors(base.d.clone().normalize(),axis))
+ let delta=mid.clone().sub(base.mid),rot=V(-delta.y,delta.x,0),angle=rot.length()/.30
+ if(angle>1e-6)q.premultiply(Q().setFromAxisAngle(rot.normalize(),angle))
+ orbit(q,d.length()/base.d.length())
+ }
+ base=next
 }
-function base(){
- let [a,b]=[...grabs.keys()].map(o=>o.position.clone())
- if(!a)return
- gripBase={mid:b?a.clone().lerp(b,.5):a,dir:b?b.sub(a):null,pos:space.position.clone(),rot:space.quaternion.clone(),zoom}
-}
-function move(){
- let [a,b]=[...grabs.keys()].map(o=>o.position.clone());if(!a)return
- let g=gripBase,mid=b?a.clone().lerp(b,.5):a,q=new T.Quaternion()
- if(b&&g.dir){let d=b.sub(a);zoom=clamp(g.zoom*d.length()/Math.max(.05,g.dir.length()),.003,80)
- q.setFromAxisAngle(Y,Math.atan2(d.x,d.z)-Math.atan2(g.dir.x,g.dir.z))}
- space.position.copy(g.pos).sub(g.mid).applyQuaternion(q).multiplyScalar(zoom/g.zoom).add(mid)
- space.quaternion.copy(q).multiply(g.rot)
-}
+let active=null
+function use(h){active=h;ray.setFromXRController(h)}
 for(let i=0;i<2;i++){
- let h=r.xr.getController(i);hands.push(h);scene.add(h)
- let beam=line(h,orange);path(beam,[V(),V(0,0,-1.8)])
- h.addEventListener('selectstart',()=>{ray.setFromXRController(h);click()})
- h.addEventListener('squeezestart',()=>{grabs.set(h,true);base()})
- for(let e of ['squeezeend','disconnected'])h.addEventListener(e,()=>{grabs.delete(h);base()})
+ let h=r.xr.getController(i);h.grip=r.xr.getControllerGrip(i);hands.push(h);scene.add(h,h.grip)
+ h.beam=line(h,orange);path(h.beam,[V(),V(0,0,-1.65)])
+ h.addEventListener('connected',e=>{h.src=e.data;if(!active||h.src.handedness==='right')active=h})
+ h.addEventListener('selectstart',()=>{use(h);press(h)})
+ h.addEventListener('selectend',()=>{if(held===h)held=null})
+ h.addEventListener('squeezestart',()=>{grabs.add(h);held=null;base=null})
+ h.addEventListener('squeezeend',()=>{grabs.delete(h);base=null})
+ h.addEventListener('disconnected',()=>{grabs.delete(h);h.src=null;held=null;base=null;if(active===h)active=null})
 }
-const vr=document.querySelector('#vr')
+function input(dt){
+ grips()
+ for(let h of hands){
+ let g=h.src?.gamepad;if(!g)continue
+ let keys=g.buttons.map(b=>b.pressed)
+ let edge=i=>keys[i]&&!h.last?.[i]
+ if(edge(4)){use(h);toggle()}
+ if(edge(5)||edge(3)){if(plot)plot=null;else home();opened=false;held=null}
+ h.last=keys
+ let x=g.axes[2]||0,y=g.axes[3]||0
+ if(!grabs.size&&Math.hypot(x,y)>.15){
+ if(h.src.handedness==='right')orbit(Q().setFromEuler(new T.Euler(-y*dt*1.6,x*dt*2,0)))
+ else if(plot?.stage)plot.trim-=y*dt*.42/zoom
+ else orbit(Q(),Math.exp(-y*dt*1.7))}
+ h.beam.visible=!grabs.size&&(opened||!!plot||h===active)
+ }
+ if(!active)active=hands.find(h=>h.src)
+ if(active)use(active)
+}
+const mouse=new T.Vector2()
+let drag
+function point(e){
+ mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
+ ray.setFromCamera(mouse,cam)
+}
 function sound(){audio??=new AudioContext();audio.resume()}
+r.domElement.oncontextmenu=e=>{e.preventDefault();toggle()}
+r.domElement.onpointerdown=e=>{
+ if(e.button!==0)return
+ sound();point(e)
+ if(opened||plot||s.mode==='Manual')press(null)
+ else drag=[e.clientX,e.clientY]
+}
+onpointermove=e=>{point(e);if(drag)orbit(Q().setFromEuler(new T.Euler(e.movementY*.006,e.movementX*.006,0)))}
+onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5)toggle();drag=null;held=null}
+onwheel=e=>{if(plot?.stage)plot.trim-=e.deltaY*.0003/zoom;else orbit(Q(),Math.exp(-e.deltaY*.0015))}
+onkeydown=e=>{if(e.repeat)return;if(e.key==='Escape'||e.key==='m')toggle()
+ if(e.code==='Space')home();if(e.key==='t')s.overlay=!s.overlay}
+function resize(){if(r.xr.isPresenting)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}
+onresize=resize;resize()
+const vr=document.querySelector('#vr')
 vr.onclick=async()=>{
  sound()
  try{let session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
- await r.xr.setSession(session);frame(s.dock?tug:null,s.dock?24:.018)
- session.addEventListener('end',()=>{grabs.clear();s.warp=0;resize()})}
+ await r.xr.setSession(session);home();opened=false;plot=null
+ session.addEventListener('end',()=>{grabs.clear();held=null;s.speed=0;resize()})}
  catch(e){vr.textContent='RETRY VR';onerror(String(e))}
 }
 if(await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false)){vr.textContent='ENTER VR ↗';vr.disabled=false}else vr.textContent='OPEN IN VR BROWSER'
-let down
-function pointer(e){ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);hover=pick()}
-r.domElement.onpointerdown=e=>{sound();down=[e.clientX,e.clientY]}
-onpointermove=e=>{if(down){space.rotation.y+=e.movementX*.006;space.rotation.x+=e.movementY*.006}pointer(e)}
-onpointerup=e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){pointer(e);click()}down=null}
-onwheel=e=>{zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.003,80)}
-function resize(){if(r.xr.isPresenting)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}
-onresize=resize;resize()
-const guide=mesh(world,new T.TorusGeometry(.00035,.000025,6,40),ice,false);guide.rotation.y=Math.PI/2
-const ret=mesh(world,new T.TorusGeometry(.00035,.00002,6,40),orange,false);ret.rotation.y=Math.PI/2
-function draw(){
- let xr=r.xr.isPresenting
- cam.position.set(0,0,0)
- let fit=xr?1:Math.min(1,cam.aspect*.89)
- ui.position.set(0,-.405,-1.05);ui.rotation.x=-.35;ui.scale.setScalar(fit)
- if(!xr){ui.position.y=-.375;ui.scale.multiplyScalar(.87)}
- tug.position.copy(s.p);tug.rotation.y=-s.angle;flame.visible=!!s.burn&&!s.dock
- pods.forEach((p,i)=>p.position.y=(i?1:-1)*(.5+s.deploy*.14))
- tug.scale.setScalar(s.dock?.001:clamp(.058/zoom,.008,1))
- enemy.scale.setScalar(clamp(.052/zoom,.008,1));station.scale.setScalar(s.dock?.001:clamp(.08/zoom,.008,1))
- guide.visible=ret.visible=s.dock===true;guide.position.copy(s.p);guide.position.x+=.0001;
- guide.material.color.setHex(Math.hypot(s.p.y,s.p.z)<.00035?0x66ffae:ice);ret.position.copy(port);ret.position.x-=.0002
- world.position.copy(focus?focus.position:V(0,0,-16)).multiplyScalar(-1)
- space.scale.setScalar(zoom*fit)
- if(s.dock){tug.position.x-=.0022;world.position.copy(tug.position).negate()}
- sight.visible=s.seen&&!!s.integrity&&!s.dock;course.visible=trail.visible=!s.dock
- path(sight,[watch,s.p]);path(trail,[...s.path,s.p])
- if(!s.dock)path(course,Array.from({length:51},(_,i)=>{let x=T.MathUtils.lerp(s.p.x,40,i/50);return V(x,T.MathUtils.lerp(s.p.y,0,i/50)+s.offset*Math.sin(Math.PI*clamp((x+16)/50,0,1))*(1-i/50),0)}))
- bolt.visible=torp.visible=!!s.inbound
- if(s.inbound){torp.position.copy(s.inbound);path(bolt,[s.inbound,s.p])}
- shot.visible=!!s.out||s.flash>0;if(shot.visible)path(shot,[s.out||s.p,watch])
+const floorRing=mesh(tac,new T.TorusGeometry(1,.06,6,48),orange,false);floorRing.rotation.x=Math.PI/2
+const aimline=line(tac,0xffb75c),brake=mesh(tac,new T.OctahedronGeometry(1),0xffca84,false)
+const wake=line(tac,0x93cbd7)
+function draw(dt){
+ let xr=r.xr.isPresenting,fit=xr?1:Math.min(1,cam.aspect*.95)
+ if(xr)input(dt)
+ else ray.setFromCamera(mouse,cam)
+ ui.scale.setScalar(fit)
+ menu.o.position.set(0,.02,-1)
+ status.o.position.set(0,-.42,-1.07);status.o.rotation.x=-.34
+ space.scale.setScalar(zoom);world.position.copy(s.p).negate()
+ tug.position.copy(s.p);tug.quaternion.copy(s.q)
+ tug.scale.setScalar(Math.max(.008,.031/zoom))
+ flame.visible=!!held||!!s.jobs[0]?.acc.lengthSq()
+ station.scale.setScalar(Math.max(.006,.012/zoom))
+ for(let b of beacons.slice(1))b.scale.setScalar(.018/zoom)
+ scene.updateMatrixWorld(true)
+ if(!grabs.size&&plot)aim()
+ if(xr&&active&&plot?.valid){
+ let tip=plot.target.clone().applyMatrix4(world.matrixWorld)
+ active.beam.scale.z=clamp(tip.distanceTo(active.position)/1.65,.05,3)
+ }else for(let h of hands)h.beam.scale.z=1
+ hover=opened?button():-1
+ if(opened&&xr&&hover<0)for(let h of hands)if(h.src&&h!==active){ray.setFromXRController(h);let i=button();if(i>=0){hover=i;break}}
+ let jobs=paint(),target=plot?.valid?plot.target:s.goal
+ tac.visible=s.overlay
+ grid.position.copy(s.p)
+ for(let o of rings)o.position.copy(s.p)
+ halo.position.copy(s.p);halo.scale.setScalar(.089/zoom)
+ drops.forEach((l,i)=>{let p=beacons[i].position;path(l,[p,V(p.x,s.p.y,p.z)])})
+ path(trail,[...history,s.p]);path(velocity,[s.p,s.p.clone().addScaledVector(s.v,7)])
+ path(wake,[s.p,s.p.clone().addScaledVector(X.clone().applyQuaternion(s.q),.13/zoom)])
+ let pts=[s.p,...jobs.map(j=>j.end)]
+ if(pts.length<2)pts.push(s.p)
+ path(route,pts)
+ let turn=jobs.find(j=>j.name==='Flipping')
+ brake.visible=!!turn
+ if(turn){brake.position.copy(turn.end);brake.scale.setScalar(.012/zoom)}
+ marker.visible=alt.visible=floorRing.visible=!!target
+ aimline.visible=!!target&&(plot?.mode||s.mode)==='Face'
+ if(target){
+ let foot=target.clone();foot.y=plot?.origin.y??s.p.y
+ marker.position.copy(target);marker.scale.setScalar(.022/zoom)
+ floorRing.position.copy(foot);floorRing.scale.setScalar(.023/zoom)
+ path(alt,[foot,target]);path(aimline,[s.p,target])}
  for(let l of labels){
- l.o.visible=!s.dock&&l.obj.visible&&zoom<.14
+ l.o.visible=s.overlay&&!opened
  l.o.quaternion.copy(space.quaternion).invert()
- l.o.position.copy(l.obj.position).add(V(0,l.obj===moon?-.25:.105,0).applyQuaternion(l.o.quaternion).divideScalar(zoom))
- l.o.scale.setScalar(1.08/zoom)}
- if(xr){move();hover=-1;for(let h of hands)if(h.visible){ray.setFromXRController(h);let i=pick();if(i>=0)hover=i}}
- paint();r.render(scene,cam)
+ l.o.position.copy(l.obj.position).add(V(0,l.obj===tug?.115:.065,0).applyQuaternion(l.o.quaternion).divideScalar(zoom))
+ l.o.scale.setScalar(1/zoom)}
+ r.render(scene,cam)
 }
 let last=0
 r.setAnimationLoop(t=>{
- let dt=Math.min(.1,(t-last)/1000);last=t
- while(dt>0&&s.warp&&!s.end){let h=Math.min(.05,dt*s.warp);dt-=h/s.warp;step(h)}
- draw()
+ let dt=clamp((t-last)/1000,0,.1);last=t
+ if(!plot&&!opened)advance(dt*s.speed)
+ draw(dt)
 })
-if(location.search.includes('test'))window.test={get s(){return s},get zoom(){return zoom},step,act,reset,final,draw,hands,r,space,buttons,covered}
+if(location.search.includes('test'))window.test={get s(){return s},get zoom(){return zoom},get opened(){return opened},get plot(){return plot},get hover(){return hover},advance,order,plan,reset,action,hands,r,space,tug,world,beacons}
 </script></html>
