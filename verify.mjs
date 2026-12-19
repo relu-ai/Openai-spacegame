@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict'
+import {Range,v,H,swept,move,intercept,ship} from './sim.mjs'
+const run=(r,t)=>{for(let i=0;i<Math.round(t/H);i++)r.tick()}
+const near=(a,b,e=1e-6)=>assert(Math.abs(a-b)<e,[a,b])
+near(intercept(v(3,0,0),v(1,0,0),4),1)
+near(intercept(v(4,0,0),v(0,3,0),5),1)
+assert(!isFinite(intercept(v(4,0,0),v(5,0,0),4)))
+assert(swept(v(-1,0,0),v(1,0,0),v(0,-1,0),v(0,1,0),.02))
+let h=ship();h.mode='coast';h.u.set(0,1,0);h.face=v(-8,0,0)
+for(let i=0;i<600;i++)move(h,H)
+near(h.p.y,10)
+let a=new Range();a.order('move',v(1,3,5));run(a,3);a.order('move',v(-2,1,3));run(a,20)
+assert(a.ship.p.distanceTo(v(-2,1,3))<.08);near(a.ship.u.length(),0)
+let b=new Range(1);b.lock(b.targets[0]);b.sweep();run(b,1);assert(!b.selected.tr.seen)
+b.launch();assert.equal(b.tubes,5)
+b.launch(v(4,3.5,0));run(b,11);assert.equal(b.end,'Range clear')
+b=new Range(1);b.order('move',b.pins[0]);run(b,10);b.lock(b.targets[0]);b.sweep();run(b,1)
+assert(b.selected.tr.quality>.8)
+let c=new Range(2);c.live=true;c.guard();run(c,15);assert.equal(c.defended,1);assert.equal(c.belt,75)
+c=new Range(2);c.live=true;run(c,15);assert.equal(c.ship.hp,2);assert(!c.ship.array);c.fix();run(c,6.2);assert(c.ship.array)
+let d=new Range();d.lock(d.targets[0]);run(d,1.5);d.shoot();run(d,2);d.shoot();run(d,2);assert.equal(d.end,'Range clear')
+c=new Range(2);c.guard()
+for(let e of c.targets){c.lock(e);c.order('face',e.p);run(c,2);c.launch();run(c,6)}
+run(c,10);assert.equal(c.end,'Range clear')
+console.log('PASS: flight, intercept, masking, sweep, dogleg, defence, damage, repair and all three ranges')
