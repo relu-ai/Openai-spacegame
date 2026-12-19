@@ -1,5 +1,8 @@
+import {Recorder,encounter} from './analysis.mjs'
+let recorder=new Recorder(),review=-1,liveState=null,historyPlaying=false,historyBank=0,pass=null
+import {titles,systems,tasks} from './systems.mjs'
 import * as T from 'three'
-import {Range,v,up,axis,names,H,preview} from './sim.mjs'
+import {Range,v,up,axis,names,H,preview} from './sim.mjs?v=2'
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.01,400)
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 renderer.xr.enabled=true
@@ -119,7 +122,7 @@ function badge(){
  o.position.copy(p).add(v(0,offset,0).applyQuaternion(o.quaternion).divideScalar(scale))
  o.scale.setScalar(1/scale)
  plate.paint(msg+color,c=>{rect(c,0,0,560,98,'#06121cec');rect(c,0,0,8,98,color);text(c,msg,280,52,52,color,'center',523)})}}
-let contacts=[0,1].map(()=>({ship:corvette(true),tag:badge(),stem:stroke(grid,gold),arrow:stroke(grid,gold),ring:stroke(field,gold,65)}))
+let contacts=[0,1,2].map(()=>({ship:corvette(true),tag:badge(),stem:stroke(grid,gold),arrow:stroke(grid,gold),ring:stroke(field,gold,65)}))
 let pins=[0,1].map(()=>({tag:badge(),o:model(field,new T.OctahedronGeometry(1),blue),drop:stroke(grid,blue)}))
 let ordnance=Array.from({length:18},()=>({o:model(field,ball,white),path:stroke(field,white,70),tag:badge()}))
 for(let b of ordnance)b.o.material=b.o.material.clone()
@@ -133,16 +136,17 @@ panel.mesh.position.set(0,0,-1.19);panel.mesh.renderOrder=30
 const exercises=[
  ['CROSSFIRE','Hit a moving drone twice.','Select T01. Wait for a tight track, then fire.','Repeat the trigger for another shot.'],
  ['BLIND SIDE','Defeat the relay behind cover.','Move to HIGH, pulse through the interference.','Or bend a missile around the rock via HIGH.'],
- ['RETURN FIRE','Survive two armed drones.','Deploy Guard before incoming rounds arrive.','Use Decoy to protect the stern.']
+ ['RETURN FIRE','Survive two armed drones.','Deploy Guard before incoming rounds arrive.','Use Decoy to protect the stern.'],
+ ['BREAKWATER','Break the relay and its two escorts.','T01 has point defence. T03 jams radar.','Flank, split their fire or use a paired salvo.']
 ]
 let sim,page,tool,scale,focus,hot='',pending,offset=0,notice='',until=0,timeFactor=1,sound,lastEvent,chosen,controls=[],aimPoint,selectedHand
-let best=[0,0,0]
+let best=[0,0,0,0],routePoints=[]
 try{best=JSON.parse(localStorage.soundings||'[0,0,0]')}catch{}
 function centre(){
  scale=.088;table.position.set(0,0,-1.68);table.rotation.set(.56,-.34,0,'YXZ')
 }
 function restart(i){
- sim=new Range(i);page='brief';tool=null;pending=null;chosen=null;hot='';notice='';until=0;timeFactor=1;lastEvent=null;centre()
+ recorder=new Recorder();liveState=null;review=-1;historyPlaying=false;routePoints=[];sim=new Range(i);page='brief';tool=null;pending=null;chosen=null;hot='';notice='';until=0;timeFactor=1;lastEvent=null;centre()
 }
 restart(0)
 function wake(){sound??=new AudioContext();sound.resume()}
@@ -163,46 +167,98 @@ function signal(){
 function outline(c,x,y,w,h,on){
  rect(c,x,y,w,h,on?amber:'#1b3344')
  if(!on)rect(c,x,y,w,3,'#476072')}
+const tabs=[['orders','Orders'],['director','Fire control'],['engineering','Systems'],['record','Log']]
+const tabNames=Object.fromEntries(tabs)
+const pct=n=>Math.round(n*100)+'%'
+const unitName=k=>titles[k]||({fire:'Fire',centre:'Hull'})[k]||k
 function menu(){
- const a=sim,i=a.level,h=a.ship,spec=exercises[i]
- panel.mesh.visible=!!page
+ const a=sim,i=a.level,h=a.ship,spec=exercises[i],e=a.selected,k=e?.tr
+ panel.mesh.visible=!!page&&page!=='review'
  controls=[]
- if(!page)return
- function add(k,label,x,y,w=440,b=136){controls.push({k,label,x,y,w,b})}
+ if(!page||page==='review')return
+ function add(key,label,x,y,w=440,b=136){controls.push({k:key,label,x,y,w,b})}
+ function buttons(rows,y,cols=4,ht=116){
+ let width=1350/cols
+ rows.forEach(([key,label],j)=>add(key,label,48+j%cols*width,y+Math.floor(j/cols)*ht,width-11,ht-12))}
+ let lines=[]
+ if(tabNames[page]){
+ buttons(tabs,87,4,102)
  if(page==='orders'){
- let options=[['Move','Move'],['face','Face track'],['hold','All stop'],['coast','Coast'],['pulse','Pulse radar'],['fire','Railgun'],['rocket','Missile'],['Dogleg','Via point'],['guard',a.pdc?'Guard ON':'Guard OFF'],['decoy','Decoy'],['fix','Repair'],['free','Free nose'],['time','Rate '+timeFactor+'×'],['brief','Ranges'],['close','Resume']]
- options.forEach(([k,l],j)=>add(k,l,45+j%4*340,135+Math.floor(j/4)*154,j===14?657:319,131))
+ buttons([['Move','Move'],['face','Face track'],['hold','All stop'],['coast','Coast'],
+ ['pulse','Pulse'],['fire','Railgun'],['rocket','Missile'],['Dogleg','Via point'],
+ ['guard',a.pdc?'Guard ON':'Guard OFF'],['decoy','Decoy'],['fix','Repair'],['free','Free nose'],
+ ['time','Rate '+timeFactor+'×'],['brief','Ranges'],['append','Add leg'],['close','Resume']],201,4,144)
+ }else if(page==='director'){
+ let f=a.sight()
+ lines=[
+ k?'T0'+e.id+'    '+k.source.toUpperCase()+'    Q '+pct(k.quality)+'    AGE '+k.age.toFixed(1)+' s':'Select a contact in the plot to track it',
+ k?'Range '+k.p.distanceTo(h.p).toFixed(2)+' km    Track error ±'+Math.round(k.error*1000)+' m':'Trigger on contact • second trigger fires',
+ f.why||'Ready   /   '+f.t.toFixed(2)+' s flight    ±'+Math.round(f.error*1000)+' m',
+ 'Aim '+unitName(a.aim)+'    Seeker '+a.seeker+'    '+a.tubes+' missiles'
+ ]
+ buttons([['aim','Aim point'],['seeker','Seeker'],['salvo','Pair'],['route','2 points'],
+ ['fire','Railgun'],['rocket','Missile'],['Dogleg','Via point'],['close','Resume'],
+ ['select0','Track 01'],['select1','Track 02'],['select2','Track 03'],['drop','Drop lock']],451,4,124)
+ }else if(page==='engineering'){
+ lines=[
+ 'Heat '+Math.round(h.heat)+'%    Power '+Math.round(h.charge)+'%    Δv '+h.delta.toFixed(1)+' km/s',
+ 'Bow '+h.plates.bow.toFixed(1)+'   Aft '+h.plates.stern.toFixed(1)+'   Port '+h.plates.port.toFixed(1)+'   Stbd '+h.plates.starboard.toFixed(1),
+ 'Guard '+h.pd.status+'    Barrel '+Math.round(a.gunHeat)+'%    Belt '+a.belt,
+ a.repair?'Working on '+unitName(a.repair.part)+' • '+(a.repair.end-a.time).toFixed(1)+'s':h.fire?'Fire • hull loss in '+h.fire.ttl.toFixed(1)+'s':'Choose a damaged section to repair'
+ ]
+ buttons([['sensor',a.sensor],['jam',a.jamming?'Jam ON':'Jam OFF'],['cool',a.cooling?'Cool ON':'Cool OFF'],['pulse','Pulse'],
+ ...systems.map(part=>['fix-'+part,titles[part]+' '+pct(h.sections[part])]),['fix-fire','Fire team'],['close','Resume']],451,4,124)
  }else{
- add('begin',page==='brief'?'BEGIN  →':'RETRY',55,500,630,128)
- add('next',page==='brief'?'NEXT RANGE':'NEXT  →',706,500,670,128)
- names.forEach((n,j)=>add(String(j),'0'+(j+1)+'  '+n,55+445*j,670,431,119))}
- panel.paint([page,i,hot,a.pdc,timeFactor,a.end,a.score,best[i]].join(),c=>{
+ lines=a.events.slice(0,8).map(o=>o.time.toFixed(1).padStart(6,' ')+'   '+o.text)
+ if(!lines.length)lines=['No actions logged']
+ buttons([['close','Resume'],['review','Review'],['brief','End sortie']],719,3,115)
+ }
+ }else{
+ if(page==='end'){
+ add('begin','Retry',55,500,420,128)
+ add('review','Review',485,500,430,128)
+ }else add('begin','BEGIN  →',55,500,630,128)
+ add('next','NEXT  →',page==='end'?928:706,500,page==='end'?448:670,128)
+ names.forEach((n,j)=>add(String(j),n,48+338*j,670,324,121))}
+ panel.paint([page,i,hot,a.pdc,timeFactor,a.end,a.score,best[i],lines.join(),a.sensor,a.jamming,a.cooling].join(),c=>{
  rect(c,0,0,1440,858,'#081521fa');rect(c,0,0,1440,8,amber)
- text(c,page==='orders'?'KILO    /    ORDERS':'KEPLER    /    0'+(i+1),52,68,38,ice)
- text(c,page==='orders'?'TIME HELD':best[i]?'BEST   '+best[i]:'QUALIFICATION',1380,68,36,amber,'right')
- if(page!=='orders'){
+ text(c,tabNames[page]?'KILO    /    '+tabNames[page].toUpperCase():'KEPLER    /    0'+(i+1),52,48,37,ice)
+ text(c,tabNames[page]?'TIME HELD':best[i]?'BEST   '+best[i]:'QUALIFICATION',1380,48,36,amber,'right')
+ if(!tabNames[page]){
  let end=page==='end'
- text(c,end?a.end.toUpperCase():spec[0],52,176,84,pale)
- text(c,end?a.score+' PTS     '+Math.floor(a.time)+' SEC     '+a.hits+' HITS':spec[1],55,285,48,amber)
- text(c,end?(20-a.ammo)+' rail rounds    '+(5-a.tubes)+' missiles used':spec[2],55,367,41,pale)
- text(c,end?a.defended+' interceptions    '+Math.max(0,h.hp)+'/3 hull':spec[3],55,428,41,pale)
- }else text(c,'Grip both to orbit / scale    •    B to cancel or reset view',48,795,35,ice)
+ text(c,end?a.end.toUpperCase():spec[0],52,154,76,pale)
+ text(c,end?a.score+' PTS     '+Math.floor(a.time)+' SEC     '+a.hits+' HITS':spec[1],55,258,47,amber)
+ text(c,end?(20-a.ammo)+' rail • '+(5-a.tubes)+' missiles • '+a.stats.pdHits+'/'+a.stats.pdShots+' PD hits':spec[2],55,337,40,pale)
+ text(c,end?a.defended+' defences    '+Math.max(0,h.hp)+'/'+a.maxHP+' hull    '+a.stats.repaired+' repairs':spec[3],55,403,40,pale)
+ }else{
+ lines.forEach((str,j)=>text(c,str,60,216+j*61,39,j===2?amber:pale,'left',1320))
+ if(page==='orders')text(c,'Add leg queues a stop   /   Face tracks during flight',53,813,33,ice)
+ }
  for(let o of controls){
  let on=hot===o.k||o.k==='begin'&&!hot
  outline(c,o.x,o.y,o.w,o.b,on)
- text(c,o.label,o.x+o.w/2,o.y+o.b/2,42,on?'#081521':pale,'center',o.w-26)
+ if(o.k===page)rect(c,o.x,o.y+o.b-8,o.w,8,ice)
+ let bad=o.k.startsWith('fix-')&&tasks(h).includes(o.k.slice(4))
+ text(c,o.label,o.x+o.w/2,o.y+o.b/2,40,on?'#081521':bad?warn:pale,'center',o.w-21)
  }})
 }
 function beginTool(name){
- tool=name;pending=null;offset=0;aimPoint=null;chosen=null
+ routePoints=[];tool=name;pending=null;offset=0;aimPoint=null;chosen=null
+}
+function exitReview(){
+ if(!liveState)return
+ sim=liveState;liveState=null;page=sim.end?'end':'record'
+ lastEvent=sim.events[0];historyPlaying=false;review=-1
 }
 function cancel(){
+ if(liveState){exitReview();return}
  if(sim.end)return
  if(tool){tool=null;pending=null}
- else if(page==='orders')page=null
+ else if(tabNames[page])page=page==='orders'?null:'orders'
  else if(!page)centre()
 }
 function toggle(){
+ if(liveState){exitReview();return}
  if(sim.end||page==='brief')return
  if(tool)cancel()
  else page=page?null:'orders'
@@ -211,9 +267,34 @@ function toggle(){
 function execute(k){
  let a=sim,e=a.selected
  page=null;hot='';chirp();buzz()
+  if(tabNames[k]){page=k;return}
+ if(k==='review'){
+ if(!recorder.tape.length){page='record';return}
+ liveState=sim;page='review';review=Math.max(0,recorder.tape.length-41)
+ historyPlaying=true;historyBank=0;return
+ }
+ if(k.startsWith('select')){
+ let target=a.targets[Number(k.at(-1))]
+ if(target?.hp>0)a.lock(target)
+ else a.log('No such active track')
+ return}
+ if(k==='drop'){a.selected=null;a.order('free');return}
+ if(k==='aim'||k==='seeker'){
+ let cycle=k==='aim'?['centre','drive','mount','array','radiator','comms']:['Active','Link','Heat']
+ a[k]=cycle[(cycle.indexOf(a[k])+1)%cycle.length]
+ page='director';return
+ }
+ if(k==='salvo'){a.launch(null,2);return}
+ if(k==='sensor'){a.sensor=a.sensor==='Active'?'Silent':'Active';a.log(a.sensor+' sensors');page='engineering';return}
+ if(k==='jam'){a.jamming=!a.jamming;a.log('Jammer '+(a.jamming?'on':'off'));page='engineering';return}
+ if(k==='cool'){a.cooling=!a.cooling;page='engineering';return}
+ if(k.startsWith('fix-')){a.fix(k.slice(4));page='engineering';return}
+ if(k==='append'||k==='route'){
+ if(k==='route'&&!e)return a.log('Select a track first')
+ beginTool(k);return}
  if(k==='begin'){if(a.end)restart(a.level);page=null;sim.live=true;return}
- if(k==='next'){restart((a.level+1)%3);return}
- if(['0','1','2'].includes(k)){restart(Number(k));return}
+ if(k==='next'){restart((a.level+1)%names.length);return}
+ if(['0','1','2','3'].includes(k)){restart(Number(k));return}
  if(k==='brief'){restart(a.level);return}
  if(k==='time'){timeFactor=timeFactor===1?3:1;return}
  if(k==='Move'||k==='Dogleg'){
@@ -236,6 +317,9 @@ const hands=[],grab=new Set()
 function handRay(h){pointer.setFromXRController(h)}
 function pick(h){
  if(h)handRay(h);else pointer.setFromCamera(mouse,camera)
+ if(page==='review'){
+ let q=uv(strip)
+ return q?['rewind','back','play','forward','exit'][Math.min(4,Math.floor(q.x*5))]:''}
  if(page){
  let q=uv(panel);if(!q)return ''
  let x=q.x*panel.w,y=(1-q.y)*panel.h
@@ -271,12 +355,19 @@ function cursor(h){
 function trigger(h){
  if(grab.size)return
  selectedHand=h;let k=cursor(h)
+ if(page==='review'){
+ if(k==='exit')exitReview()
+ else if(k==='play'){if(review>=recorder.tape.length-1)review=0;historyPlaying=!historyPlaying}
+ else if(k){historyPlaying=false;review=clamp(k==='rewind'?0:review+(k==='back'?-8:8),0,recorder.tape.length-1)}
+ return}
  if(page){if(k)execute(k);return}
  if(tool){
  if(!aimPoint)return
  if(!pending&&!k.startsWith('pin')){
  pending={p:aimPoint.clone(),y:h?h.position.y:mouse.y,h};buzz();chirp();return}
- if(tool==='Move')sim.order('move',aimPoint)
+ if(tool==='route'&&!routePoints.length){routePoints.push(aimPoint.clone());pending=null;offset=0;chirp(745);return}
+ if(tool==='route')sim.launch([...routePoints,aimPoint.clone()])
+ else if(tool==='Move'||tool==='append')sim.order(tool==='append'?'append':'move',aimPoint)
  else sim.launch(aimPoint.clone())
  tool=null;pending=null;return}
  if(k==='orders'){toggle();return}
@@ -348,20 +439,39 @@ window.onkeydown=e=>{
  if(!tool&&!page&&e.key==='m')execute('Move')}
 function status(){
  let a=sim,h=a.ship,k=a.selected?.tr,f=a.sight(),incoming=a.threats
+ if(liveState){
+ let title='REVIEW   '+a.time.toFixed(1)+' s    /    '+liveState.time.toFixed(1)+' s'
+ head.paint(title,c=>{rect(c,0,0,1400,112,slate);text(c,title,700,59,47,ice,'center')})
+ let line=a.events[0]?.text||'Range start'
+ strip.paint(line+review+hot+historyPlaying,c=>{
+ rect(c,0,0,1600,205,slate)
+ rect(c,0,0,1600*review/Math.max(1,recorder.tape.length-1),6,amber)
+ text(c,line,800,52,40,pale,'center')
+ const keys=['rewind','back','play','forward','exit']
+ ;['Start','−2 s',historyPlaying?'Pause':'Play','+2 s','Exit'].forEach((key,j)=>{
+ let on=hot===keys[j];outline(c,320*j+3,93,312,106,on);text(c,key,320*j+157,144,43,on?slate:ice,'center')})})
+ return
+ }
  let info=names[a.level].toUpperCase()+'    '+Math.round(h.u.length()*1000)+' m/s    '+(h.face?'FACING':h.mode.toUpperCase())+'    '+a.time.toFixed(0)+'s  '+timeFactor+'×'
  let msg=xr()?'A / X   Orders      B / Y   Centre      Both grips   Orbit + zoom':'Right click for orders     /     Drag to orbit'
  if(!page){
  msg=k?(f.why||'Trigger fires   /   '+f.t.toFixed(1)+' s flight   ±'+Math.round(f.error*1000)+' m spread'):'Point + trigger on an orange contact to track'
  if(k?.mask)msg='Masked   /   Move to HIGH or route missile via HIGH'
  if(a.time<a.ready)msg='Cycling   /   '+(a.ready-a.time).toFixed(1)+' s'
- if(h.hp<3&&!a.repair)msg+='    •   Repair'
+ if(tasks(h).length&&!a.repair)msg+='    •   Repair'
  if(performance.now()<until)msg=notice
  if(incoming.length)info='▲  INBOUND  ×'+incoming.length+'     '+Math.min(...incoming.map(b=>b.p.distanceTo(h.p))).toFixed(1)+' km    GUARD '+(a.spin>=1?'ON':'OFF')
- if(tool){info=tool.toUpperCase()+'    /    PLANNING     '+(aimPoint?aimPoint.distanceTo(h.p).toFixed(1)+' km':'')
+ if(tool){info=(tool==='route'?'VIA  '+(routePoints.length+1)+' / 2':tool.toUpperCase())+'    /    PLANNING     '+(aimPoint?aimPoint.distanceTo(h.p).toFixed(1)+' km':'')
  msg=pending?'Set height • trigger confirms   /   ΔY '+(aimPoint.y-h.p.y).toFixed(1)+' km':'Pick HIGH / LOW or click the grid then lift'}
- else if(!a.selected&&a.level===2&&a.time<5)msg='Deploy Guard in Orders • first launch at 8 s'
- }else if(page==='orders')msg='Choose an order   /   Time held'
- let stats='HULL '+Math.max(0,h.hp)+'/3    RAIL '+a.ammo+'    MSL '+a.tubes+'    PD '+a.belt+(a.pdc?' ON':' OFF')+'    DECOY '+a.chaff
+ else if(!a.selected&&a.level>=2&&a.time<5)msg='Orders → Guard   /   Cover your stern with a decoy'
+ if(!tool&&k&&a.sensor==='Silent'&&!incoming.length)info='SILENT    '+k.source+'    '+Math.round(h.charge)+'% battery'
+ if(!tool&&a.jamming&&!incoming.length)info='JAMMING    Heat '+Math.floor(h.heat)+'%    Battery '+Math.floor(h.charge)+'%'
+ }else if(tabNames[page]){
+ msg=page==='engineering'?'Silent stops radar search   /   Cool diverts thrust':page==='director'?'Link uses the uplink   /   Aim needs Q 48 or higher':page==='record'?'Newest event first':'Choose an order   /   Time held'
+ }
+ let stats='HULL '+Math.max(0,h.hp)+'/'+a.maxHP+'    RAIL '+a.ammo+'    MSL '+a.tubes+'    PD '+a.belt+(a.pdc?' ON':' OFF')+'    DECOY '+a.chaff
+ if(h.hot)msg='Overheated • use Systems → Cool'
+ if(h.fire)msg='FIRE  /  '+h.fire.ttl.toFixed(1)+'s    Systems → Fire team'
  if(a.repair)stats='REPAIR  /  '+a.repair.part+'   '+(a.repair.end-a.time).toFixed(1)+' s'
  head.paint(info,c=>{rect(c,0,0,1400,112,'#07141eeb');text(c,info,700,57,46,incoming.length?warn:ice,'center',1360)})
  strip.paint(stats+msg+(hot==='orders'),c=>{
@@ -369,6 +479,15 @@ function status(){
  text(c,stats,39,58,46,pale,'left',1520)
  text(c,msg,39,149,43,incoming.length?warn:amber,'left',1510)})
 }
+const rocks=[rock,...[1,2].map(()=>model(field,rockMesh,0x786d64,true))]
+const rims=[rockRim,...[1,2].map(()=>stroke(field,0xe29357,101,.7))]
+const rounds=Array.from({length:40},()=>stroke(field,white))
+const queued=Array.from({length:5},()=>model(field,new T.OctahedronGeometry(1),gold))
+const pdFan=stroke(grid,0x8afaca,90,.78),pdGun=block(own.hull,white,0,-.43,0,.67,.14,.16)
+const velocityFan=stroke(field,blue,65,.6)
+const little=surface(room,1256,78,.95)
+little.mesh.position.set(0,-.345,-1.38);little.mesh.rotation.x=-.21
+let nextPreview=0,cache=[],lastDest='',lastTool=''
 function show(){
  let a=sim,h=a.ship,t=a.time,inv=table.quaternion.clone().invert()
  const face=q=>Q().setFromUnitVectors(axis,q.clone().normalize())
@@ -380,21 +499,44 @@ function show(){
  speed.set([h.p,h.p.clone().addScaledVector(h.u,3)])
  arc.set(Array.from({length:81},(_,i)=>{let angle=(i/40-1)*Math.PI*2/3
  return v(Math.cos(angle),0,Math.sin(angle)).applyQuaternion(own.hull.quaternion).multiplyScalar(2.3)}))
- let o=a.rocks[0]
- rock.visible=rockRim.visible=!!o
- if(o){rock.position.copy(o.p);rock.scale.setScalar(o.r);rockRim.position.copy(o.p);rockRim.scale.setScalar(o.r)}
+ rocks.forEach((m,i)=>{
+ let o=a.rocks[i],rim=rims[i]
+ m.visible=rim.visible=!!o
+ if(o){m.position.copy(o.p);m.scale.setScalar(o.r);rim.position.copy(o.p);rim.scale.setScalar(o.r)}
+ })
+ let state=h.pd.status
+ let key=(a.selected?'T0'+a.selected.id+' '+a.selected.tr.source+'   ':'')+'PD '+state+'    HEAT '+Math.round(h.heat)+'%    PWR '+Math.round(h.charge)+'%'
+ if(tool&&aimPoint&&pass&&a.selected&&(tool==='Move'||tool==='append'))key='Closest pass  '+pass.range.toFixed(1)+' km    +'+pass.time.toFixed(1)+'s    ±'+pass.error.toFixed(1)+' km'
+ little.mesh.visible=!page
+ little.paint(key,c=>{rect(c,0,0,1256,78,'#0a1722e9');text(c,key,628,40,37,h.hot?warn:ice,'center',1220)})
+ pdFan.visible=a.pdc
+ if(a.pdc)pdFan.set(Array.from({length:81},(_,i)=>{
+ let angle=(i/40-1)*Math.acos(-.82)
+ return v(Math.cos(angle),0,Math.sin(angle)).applyQuaternion(own.hull.quaternion).multiplyScalar(3.1)}))
+ pdGun.visible=a.spin>.1
+ pdGun.quaternion.copy(own.hull.quaternion).invert().multiply(face(h.pd.direction))
+ pdGun.position.y=-.26-.23*a.spin
+ let markers=tool==='route'?routePoints:h.queue
+ queued.forEach((o,i)=>{o.visible=!!markers[i];if(o.visible){o.position.copy(markers[i]);o.scale.setScalar(.015/scale)}})
  let dest=tool?aimPoint:h.goal
  endMark.visible=vertical.visible=course.visible=!!dest
  if(dest){
  endMark.position.copy(dest);endMark.scale.setScalar(.018/scale)
  vertical.set([dest,v(dest.x,h.p.y,dest.z)])
- let via=tool==='Dogleg'&&a.selected
- let pts=via?[h.p,dest,via.tr.p]:preview(h,dest)
+ let via=(tool==='Dogleg'||tool==='route')&&a.selected
+ let id=dest.toArray().map(x=>x.toFixed(3)).join()
+ if(id!==lastDest||tool!==lastTool||a.time>=nextPreview){
+ cache=via?[h.p,...(tool==='route'?routePoints:[]),dest,via.tr.p]:preview(h,dest,tool==='append'||!tool)
+ if(!tool&&h.queue.length)cache=preview({...h,queue:h.queue.slice(0,-1)},h.queue.at(-1),true)
+ pass=!via&&a.selected?encounter(cache,a.selected.tr):null
+ nextPreview=a.time+.16;lastDest=id;lastTool=tool
+ }
+ let pts=cache
  let blocked=pts.some((p,i)=>i&&a.block(pts[i-1],p))
  course.material.color.setHex(blocked?red:via?gold:blue);course.set(pts)}
  pins.forEach(({o,tag,drop},i)=>{
  let p=a.pins[i];o.position.copy(p);o.scale.setScalar((hot==='pin'+i?.036:.019)/scale)
- tag(page?null:p,i?'LOW   −2.6':'HIGH  +3.6',ice,.066)
+ tag(page?null:p,i?'LOW   −2.6':'HIGH  +3.6',ice,i?.105:.057)
  drop.set([p.clone().sub(h.p),v(p.x-h.p.x,0,p.z-h.p.z)])})
  contacts.forEach(({ship,ring,stem,arrow,tag},i)=>{
  let e=a.targets[i],on=e&&e.hp>0
@@ -402,7 +544,7 @@ function show(){
  if(!on){tag(null);return}
  let k=e.tr,p=k.p,lock=e===a.selected
  ship.hull.visible=k.seen&&k.age<.85
- ship.hull.position.copy(p);ship.hull.scale.setScalar(.034/scale);ship.hull.quaternion.copy(face(e.nose));ship.jet.visible=e.drive&&e.u.length()>.1
+ ship.hull.position.copy(p);ship.hull.scale.setScalar(.034/scale);ship.hull.quaternion.copy(face(k.nose));ship.jet.visible=k.u.length()>.1
  const radius=Math.max(.076,k.error*scale)
  ring.set(circle(radius/scale,64));ring.position.copy(p)
  ring.quaternion.copy(inv).multiply(Q().setFromAxisAngle(axis,Math.PI/2))
@@ -410,11 +552,14 @@ function show(){
  let local=p.clone().sub(h.p)
  stem.set([local,v(local.x,0,local.z)]);arrow.set([local,local.clone().addScaledVector(k.u,2.5)])
  let status=k.mask?'MASK':k.age>1?k.jam?'JAM':'STALE':lock?'Q '+Math.round(100*k.quality):p.distanceTo(h.p).toFixed(1)+' km'
- tag(page?null:p,'T0'+e.id+'  '+status,lock?ice:amber,Math.min(.18,radius+.05))})
+ tag(page&&!liveState?null:p,'T0'+e.id+'  '+status,lock?ice:amber,Math.min(.18,radius+.05))})
  let f=a.sight()
- lead.visible=trackLine.visible=!!f.point
+ velocityFan.visible=lead.visible=trackLine.visible=!!f.point
  if(f.point){
  let p=f.point
+ velocityFan.position.copy(p)
+ velocityFan.quaternion.copy(inv).multiply(Q().setFromAxisAngle(axis,Math.PI/2))
+ velocityFan.set(circle(Math.min(2,f.error),64))
  trackLine.set([h.p,p]);trackLine.material.opacity=.46
  lead.set([v(0,1),v(1,0),v(0,-1),v(-1,0),v(0,1)].map(d=>d.multiplyScalar(.026/scale).applyQuaternion(inv).add(p)))
  lead.material.color.setHex(f.why?red:blue)}
@@ -424,10 +569,11 @@ function show(){
  let color=b.hostile?red:b.type==='slug'?white:gold
  o.position.copy(b.p);o.scale.setScalar(.012/scale)
  o.material.color.setHex(color);path.material.color.setHex(color);path.set(b.path)
- tag(!page&&b.hostile?b.p:null,'▲  '+b.p.distanceTo(h.p).toFixed(1)+' km',warn,-.08)})
+ tag((!page||liveState)&&(b.hostile||b.type==='guided')?b.p:null,b.hostile?'▲  '+b.p.distanceTo(h.p).toFixed(1)+' km':b.stage+' '+Math.ceil(b.motor),b.hostile?warn:ice,-.08)})
  flares.forEach((o,i)=>{let f=a.flares[i];o.visible=!!f;if(f){o.position.copy(f.p);o.scale.setScalar(.025/scale)}})
- defence.visible=!!a.trace&&t-a.trace[2]<.24
- if(defence.visible)defence.set(a.trace.slice(0,2))
+ rounds.forEach((l,i)=>{
+ let b=a.pellets[i];l.visible=!!b
+ if(b){l.material.color.setHex(b.own?white:red);l.set([b.p,b.p.clone().addScaledVector(b.u,-.062)])}})
  effects.forEach((o,i)=>{
  let e=a.events[i];o.visible=!!e?.p&&t-e.time<.82
  if(o.visible){let age=t-e.time
@@ -459,10 +605,18 @@ renderer.setAnimationLoop(now=>{
  if(xr())poll(dt)
  if(!page&&!tool){
  bank+=dt*timeFactor
- while(bank>=H){sim.tick();bank-=H}
+ while(bank>=H){sim.tick();recorder.save(sim);bank-=H;if(sim.end){bank=0;break}}
  if(sim.end){
  page='end';best[sim.level]=Math.max(sim.score,best[sim.level])
  try{localStorage.soundings=JSON.stringify(best)}catch{}}
+ }
+ if(liveState){
+ if(historyPlaying){
+ historyBank+=dt
+ if(historyBank>=.25){review=Math.min(recorder.tape.length-1,review+1);historyBank-=.25}
+ if(review===recorder.tape.length-1)historyPlaying=false
+ }
+ sim=recorder.tape[review]
  }
  let size=xr()?1:Math.min(1,camera.aspect*.94)
  room.scale.setScalar(size);table.scale.setScalar(scale*size);field.position.copy(sim.ship.p).negate()
@@ -473,11 +627,11 @@ renderer.setAnimationLoop(now=>{
  for(let h of hands)if(h.source){
  let id=pick(h)
  if(id&&(h===selectedHand||!hot))hot=id
- let d=pointer.intersectObject(page?panel.mesh:strip.mesh)[0]?.distance||1.65
+ let d=pointer.intersectObject(page&&!liveState?panel.mesh:strip.mesh)[0]?.distance||1.65
  h.dot.position.z=-d;h.dot.visible=h.ray.visible=!grab.size
  h.ray.set([v(),v(0,0,-d)]);h.ray.material.color.setHex(id?blue:gold)}
  if(!grab.size&&tool)cursor(pending?.h||selectedHand)
  }else hot=cursor(null)
- signal();show();menu();status();renderer.render(scene,camera)
+ if(!liveState)signal();show();menu();status();renderer.render(scene,camera)
 })
-if(location.search==='?qa')window.qa={get sim(){return sim},get page(){return page},get scale(){return scale},get tool(){return tool},get aim(){return aimPoint},get hot(){return hot},field,renderer,table}
+if(location.search==='?qa')window.qa={get sim(){return sim},get page(){return page},get review(){return review},get scale(){return scale},get tool(){return tool},get aim(){return aimPoint},get hot(){return hot},field,renderer,table}

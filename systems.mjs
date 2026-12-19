@@ -30,7 +30,7 @@ export function impact(h,normal,relative,type){
  const armour=h.plates[panel]
  let penetration=energy*incidence/(armour+.23)
  h.plates[panel]=Math.max(0,armour-energy*.7)
- let hull=rail?(penetration>1.36?2:penetration<.12?0:1):h.player?1:2
+ let hull=rail?(penetration>1.16?2:penetration<.12?0:1):h.player?1:2
  let part=station[panel]
  if(penetration>1.5&&rail&&Math.abs(normal.dot(h.nose))>.82)part='reactor'
  h.sections[part]=Math.max(0,h.sections[part]-clamp(penetration*1.35,.26,1))

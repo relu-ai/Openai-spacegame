@@ -1,44 +1,76 @@
-# Soundings / Kepler range
+# Soundings · Single-ship tactical simulation
 
-Standalone WebXR exercise. Command one corvette, Kilo, from a stable space around the ship. The test of success is making a plan under pressure, seeing why a shot failed and changing the approach. No campaign or fleet management.
+[Play the range](https://relu-ai.github.io/Openai-spacegame/) in the Quest browser. Select Enter VR. Use both controllers. The first three drills isolate systems. **Breakwater** combines them. All four are immediately selectable. Units on the tactical plot are kilometres and seconds. The hull models, projectile markers and pointing targets are enlarged for visibility.
 
-## Play contract
+## Training plan
 
-1. Crossfire. Designate a moving reflector. Watch a search return become a useful solution. Fire solid shot. Compare a snapshot with a settled track. Earn points for ammunition saved.
-2. Blind side. A surveyed but unobserved relay behind a rock. Either choose a flank and recover the radar picture, or loft a guided round through a clear waypoint. A short overdrive pulse helps beat jamming but cannot see through rock.
-3. Return fire. Face two manoeuvring drones. Choose the emitter to track. Decide whether to use the point-defence magazine or seduce an incoming round with a decoy. Disable launchers before another pass. Recover one subsystem at a time.
+| Sortie | Task | What to watch |
+|---|---|---|
+| Crossfire | Select the moving T01, wait for a cyan solution and fire twice. | The small diamond leads the moving target. The uncertainty ring tightens as the selected radar samples more frequently. |
+| Blind Side | Defeat a stationary jammer screened by a rock. | Select the surveyed marker. Try Via point and pick HIGH. On a second run, move to HIGH, pulse and attack by gun. |
+| Return Fire | Survive two independent launchers. | Open Orders and deploy Guard. Keep the threat out of your rear blind cone. Try a decoy as a missile closes. The first enemy is eligible to launch at eight seconds if it has a useful track. |
+| Breakwater | Destroy two escorts and a jamming relay. Stay alive until incoming fire is clear. | T01 has its own defensive gun. T03 sits behind cover. A pair can exhaust a belt but may cost both missiles. Use terrain, recover damaged systems and save ammunition for the last engagement. |
 
-Each sortie resets the hull and magazines. A debrief keeps hits, expenditure, defences and elapsed time. Offer retry, advance and direct drill selection without reloading. Every command must be available inside VR. Planning holds simulation time. A cancelled preview leaves standing orders intact.
+At the end choose **Review** to scrub through the last three minutes or **Retry** to replay. Review is also available from Log. Your score rewards hits, interceptions, remaining stores and surviving hull, with a time deduction. Best scores are local to this browser.
 
-## Model and compromises
+## Inputs
 
-Local inertial sandbox, km and seconds, fixed integration. No solar gravity over the small exercise volume. Acceleration-limited manoeuvre jets match a braking envelope. Strong main drive follows hull orientation. A separate heading order trades travel performance for a clear firing arc. No drag while coasting. The plot and ship are intentionally exaggerated relative to collision radii. Range rings, drop lines and endpoint ghosts carry spatial information.
+| Action | Headset | Desktop |
+|---|---|---|
+| Orders and tactical pause | A or X, or trigger on Kilo / lower strip | Right click or Space |
+| Cancel or restore view | B or Y | Escape or R |
+| Orbit | Grip both and rotate, or use right stick | Drag |
+| Scale | Separate or bring grips together, or use left stick | Wheel |
+| Designate | Trigger on contact | Click contact |
+| Fire at selected track | Trigger on selected track or empty space | Click track or empty space |
+| Quick movement | Trigger on HIGH or LOW | Click a cyan diamond |
 
-Search returns scale with inverse fourth power and interference with inverse square. Seeded noisy observations update track position and velocity. A single selected track gets more frequent samples and smaller errors. Unseen contacts extrapolate with increasing uncertainty. The sight uses relative motion, positive intercept time, turret rotation and inherited velocity. Test segment against relative target motion to avoid skipping. Guided rounds use a finite game motor, steering limit, optional dogleg, local acquisition and decoy attraction. Layer point defence behind soft kill. Model directional armour and independent equipment failures. These are original game abstractions, not reference-game statistics.
+**Movement.** Move replaces the route. Add leg queues up to four additional stops. Aim at the reference plane and click, lift or lower the controller and click again to commit. Left stick trims altitude. On desktop use pointer motion or wheel. A beacon pick commits immediately. Red warns of interference by terrain. The planning strip estimates the closest pass to a linearly extrapolated contact. It cannot predict a future evasive burn.
 
-## Acceptance and research
+Face track keeps the nose turning towards the selected estimate as the ship translates. Free nose returns attitude authority to the helm. Coast preserves momentum. All stop asks the computer to brake with remaining thrust. The Rate control alternates between 1× and 3×. A hostile launch requests normal time. Planning freezes the whole engagement.
 
-Run node verify.mjs. Also run the browser in stereo emulation. Check both grip transitions, a controller-issued shot, a movement point above the grid and the reset path. Reserve physical headset judgement for the wearer.
+**Fire control.** Select tracks from the chart or the numbered buttons. A ship can concentrate on one contact at a time. Search, thermal, survey, lock, memory and jamming states have different implications for firing. Unknowns retain their exercise survey positions. A quality above 48% enables component aim offsets. The projection assumes the estimated aspect, so a far-side section can be screened by the near side. Face track resolves most masked firing arcs. Pulse raises radar power for five seconds with a thirteen-second cooldown.
 
-Reading used for design comparisons
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Movement
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Radar
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Electronic_Warfare
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Missiles
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Missile_Defense
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Component_Damage
-- https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Damage_Control
-- https://medium.com/@reclowill/vr-ui-design-guide-52c5a6510386
+**Missiles.** Missile fires direct, Pair schedules a second launch 0.48 seconds later, Via point accepts one bend, and 2 points accepts two in order. Check each leg for terrain clearance. Curved flight can still clip a rock. A waypoint is passed within 580 m. Active uses the onboard seeker. Link prefers the parent track while the data path is valid and falls back to acquisition. Heat weights thrust and heat. An active seeker can capture a different target after passing the last waypoint. Inertial memory continues between observations. The number beside the flight stage shows the remaining game motor budget.
 
-## Delivery and restart
+**Defence.** Guard takes one second to deploy. A bright arc shows its working sector. The mount slews, fires limited bursts, accumulates heat and needs two pellet hits to destroy a guided threat. Watch the cycling and blind-sector messages. Guard cannot stop a kinetic slug. Decoys separate from your ship and live for four seconds. Timing and seeker geometry matter.
 
-The served application is index.html, deck.mjs and sim.mjs. These are ES modules. No build step. The page imports Three.js 0.170.0 from jsDelivr. Serve over HTTPS for headsets or localhost for desktop. Use the root URL. Older repository build scripts belong to a different project and should not be run over this page.
+**Systems.** Silent suspends regular active search and generator recharge. Close or hot objects can still be tracked passively. Pulse overrides silence for one sweep. Jam adds noise to hostile observations and affects distant seekers, drawing power and creating heat. Cool accelerates heat rejection at a cost in thrust and power. A depleted battery or overheat derates the drive. Repair automatically chooses a job, prioritising fire. Select a specific component in Systems to assign the single team. Fire suppression takes three seconds, section repair six. Repairs do not restore lost hull or armour.
 
-- Press A or X for orders. B or Y cancels a preview or restores the view. Grip with both controllers and spread to zoom, move together to rotate. Right stick rotates. Left stick scales or adjusts altitude.
-- A trigger on a track designates it. Once designated, another trigger over empty space fires. A trigger on the ship or status strip opens orders. Cyan HIGH and LOW diamonds issue quick movement orders. For arbitrary locations select Move, click the grid, lift and click again. Via point uses the same interaction. Face track keeps the nose pointing towards a track. Free nose restores drive alignment.
-- Desktop controls use right click or Space for orders. Drag to orbit and wheel to zoom. Left click selects or fires. R recentres. While plotting, use mouse movement or the wheel for height.
-- Select Ranges to abandon the current sortie. Retry starts fresh. A 3× clock returns to 1× on hostile launch. Pausing to plan does not affect the score.
+## Implementation and test map
 
-To validate from a fresh checkout in a separate directory, install three@0.170.0 and iwer@2.9.2 with npm install --no-save --package-lock=false. Run node verify.mjs. To test XR, install Python Playwright with Chromium, serve this directory using python3 -m http.server 8893 and run python3 quest.py in a second terminal. CHROMIUM can override the browser executable. The test injects an emulated headset and points the controllers using read-only scene coordinates. It never issues helm or fire orders directly to the simulation. The ?qa hook is only for local automation.
+| Module | Responsibility |
+|---|---|
+| dynamics.mjs | Relative-motion intercept and swept collision, rate-limited attitude with angular acceleration, finite thrust and delta-v, shared route preview |
+| contacts.mjs | Independent position/velocity estimates, propagated covariance and noisy measurements, aspect and range, occlusion, link sharing |
+| ordnance.mjs | Missile phase and motor integration, seeker selection, data link, countermeasures, defensive scheduling and individual projectile intersections |
+| systems.mjs | Six armour faces, module health, incidence, penetration, damage control, power and thermal state |
+| doctrine.mjs | Hostile search, flanking, closing, separation, evasion, withdrawal, resupply-free finite magazines and repairs |
+| sim.mjs | Fixed 60 Hz engagement, interactions, fire orders, scoring, objectives |
+| analysis.mjs | Bounded review recorder and predicted closest approach |
+| deck.mjs | WebXR presentation, commands, planning controls, playback and audio |
 
-Limitations: scripted training pilots, simplified armour zones, spherical occlusion proxies, one radar channel. The point defence mount spends a fixed burst on an eligible threat rather than integrating individual pellets. Known target stations are visible as surveyed markers even without radar. Final hardware checks require a Quest wearer.
+The game is distributed as native JS modules through index.html. It uses Three.js 0.170.0 from jsDelivr. Older build scripts in the repository predate Soundings and do not produce this game. No bundler is required. From a clean checkout, with Node 22+ and Python installed, run the following locally.
+
+```sh
+npm install --no-save --package-lock=false three@0.170.0 iwer@2.9.2
+node verify.mjs
+node campaign.mjs
+node trial.mjs
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 -m http.server 8893
+```
+
+Run `python3 quest.py` in a second terminal. CHROMIUM can override the executable. The controller suite uses an emulated Quest 3 and read-only scene coordinates to point. It exercises the UI. The Node tests issue simulation commands directly. The desktop test host uses localhost. A physical headset needs HTTPS.
+
+## Scope and assumptions
+
+This is a local single-ship tactical sandbox. It has no campaign economy, orbital transfer, planetary gravity, multiplayer or crew simulation. The handling and engagement distances are tuned for short sessions. Inertial translation uses assisted attitude control and finite acceleration. Range safety stops a ship that would enter a terrain proxy. Ships can pass through each other. Target locations are pre-surveyed in each drill. Enemy pilots have separate estimates, while threat warning and the exercise referee reveal inbound ordnance and impact outcomes. Armour is directional with a spherical envelope, not a mesh penetration solver. Electronic warfare and thermal channels use normalised game values. The review is sampled plot history, not a branchable save. Hardware comfort and headset performance must be evaluated on a real device.
+
+## Design reading
+
+- [Movement](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Movement), [Radar](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Radar), [Electronic warfare](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Electronic_Warfare)
+- [Missiles](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Missiles), [Missile defence](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Missile_Defense)
+- [Component damage](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Component_Damage), [Damage control](https://wiki.hoodedhorse.com/NEBULOUS_Fleet_Command/Damage_Control)
+- [VR UI design guide](https://medium.com/@reclowill/vr-ui-design-guide-52c5a6510386)
